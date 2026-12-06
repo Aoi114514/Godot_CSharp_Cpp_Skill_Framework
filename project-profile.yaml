@@ -1,0 +1,34 @@
+# Project Identity, Engine & Architecture Profile
+# Run `python3 .agents/skills/godot-framework-router/scripts/init_project.py --name <GameName> --arch <Arch>`
+# on Day-0 bootstrap, or edit `primary_architecture` manually before scaffolding gameplay modules.
+
+project:
+  project_name: "UNSET" # Display & project.godot title (set via init_project.py or manually)
+  assembly_name: "GodotFramework" # Root .csproj / .sln assembly name
+  root_namespace: "GodotFramework" # Shared C# root namespace across Src/CSharp/
+  bootstrap_scene: "res://assets/scenes/boot/app_bootstrap.tscn"
+
+engine:
+  godot_version: "4.7.2" # Latest stable Godot 4.7.x (Godot.NET.Sdk/4.7.2; forward-compatible with 4.8)
+  dotnet_target: "net10.0" # Latest .NET 10 LTS supported by Godot CLR host (RollForward=LatestMajor)
+  csharp_lang_version: "14.0"
+  cpp_standard: "c++20"
+  interop_mode: "csharp_main_cpp_pinvoke" # Scheme 2: C# Main + Pure C++ P/Invoke Backend
+
+architecture:
+  # Supported presets or custom strings: UNSET | ECS | MVP | MVVM | DDD | StateChart | Hybrid-DOD
+  # MUST be declared by the user before AI generates Logic/Presentation module scaffolding.
+  primary_architecture: "UNSET"
+  enforce_three_layer_separation: true # Bootstrap -> Presentation -> Logic -> Data (strictly unidirectional)
+
+procedural_generation_whitelist:
+  # Runtime `new Node()` is globally forbidden.
+  # Only pure data-driven geometry/rendering buffers registered below may be populated at runtime
+  # inside pre-authored `.tscn` container prefabs.
+  allowed_runtime_data_apis:
+    - "RenderingServer"
+    - "MultiMesh"
+    - "ArrayMesh"
+    - "SurfaceTool"
+    - "ImageTexture"
+  registered_procedural_modules: []

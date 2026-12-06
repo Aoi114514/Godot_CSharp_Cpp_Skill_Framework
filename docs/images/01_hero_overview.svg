@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 340" width="1100" height="340">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="55%" stop-color="#111827"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="accentLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <style>
+      .font { font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif; }
+      .mono { font-family: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Consolas, monospace; }
+    </style>
+  </defs>
+
+  <!-- Outer Card -->
+  <rect x="4" y="4" width="1092" height="332" rx="18" fill="url(#bgGrad)" stroke="#334155" stroke-width="2"/>
+  <rect x="40" y="28" width="140" height="28" rx="14" fill="#1E293B" stroke="#38BDF8" stroke-width="1.2"/>
+  <text x="110" y="47" text-anchor="middle" fill="#38BDF8" font-size="12" font-weight="700" class="mono">RELEASE v1.2</text>
+
+  <!-- Tech Stack Badges -->
+  <g transform="translate(194, 28)">
+    <rect x="0" y="0" width="116" height="28" rx="14" fill="#172554" stroke="#60A5FA" stroke-width="1"/>
+    <text x="58" y="19" text-anchor="middle" fill="#93C5FD" font-size="12" font-weight="600" class="mono">Godot 4.7.2+</text>
+
+    <rect x="128" y="0" width="146" height="28" rx="14" fill="#1E1B4B" stroke="#818CF8" stroke-width="1"/>
+    <text x="201" y="19" text-anchor="middle" fill="#C7D2FE" font-size="12" font-weight="600" class="mono">.NET 10 LTS / C# 14</text>
+
+    <rect x="286" y="0" width="136" height="28" rx="14" fill="#064E3B" stroke="#34D399" stroke-width="1"/>
+    <text x="354" y="19" text-anchor="middle" fill="#A7F3D0" font-size="12" font-weight="600" class="mono">Pure C++20 ABI</text>
+
+    <rect x="434" y="0" width="160" height="28" rx="14" fill="#3B0764" stroke="#C084FC" stroke-width="1"/>
+    <text x="514" y="19" text-anchor="middle" fill="#E9D5FF" font-size="12" font-weight="600" class="mono">AI Skill Router</text>
+  </g>
+
+  <!-- Title & Subtitle -->
+  <text x="40" y="104" fill="#F8FAFC" font-size="32" font-weight="800" class="font">Godot C# + C++ 混合游戏工程 AI Skill 框架</text>
+  <text x="40" y="138" fill="#94A3B8" font-size="15" class="font">面向中大型 Godot 游戏的渐进式上下文路由、五级单向分层、零 GC 原生计算与自动化架构守卫体系</text>
+  <rect x="40" y="156" width="1020" height="3" rx="1.5" fill="url(#accentLine)" opacity="0.85"/>
+
+  <!-- 4 Pillar Cards -->
+  <g transform="translate(40, 178)">
+    <!-- Card 1 -->
+    <rect x="0" y="0" width="243" height="130" rx="12" fill="#1E293B" stroke="#38BDF8" stroke-width="1.2"/>
+    <text x="18" y="30" fill="#38BDF8" font-size="15" font-weight="700" class="font">01 · 渐进式零膨胀路由</text>
+    <text x="18" y="56" fill="#E2E8F0" font-size="12.5" class="font">冷启动仅加载 ~250 Token 路由表</text>
+    <text x="18" y="78" fill="#94A3B8" font-size="12" class="font">按任务作用域精准派发 8 个子技能</text>
+    <text x="18" y="104" fill="#64748B" font-size="11.5" class="mono">AGENTS.md / CLAUDE.md / SKILL.md</text>
+
+    <!-- Card 2 -->
+    <rect x="259" y="0" width="243" height="130" rx="12" fill="#1E293B" stroke="#818CF8" stroke-width="1.2"/>
+    <text x="277" y="30" fill="#818CF8" font-size="15" font-weight="700" class="font">02 · Src 五级单向分层</text>
+    <text x="277" y="56" fill="#E2E8F0" font-size="12.5" class="font">Bootstrap → Presentation → Logic</text>
+    <text x="277" y="78" fill="#94A3B8" font-size="12" class="font">→ Data → Utils + 单一门面接口</text>
+    <text x="277" y="104" fill="#64748B" font-size="11.5" class="mono">ECS/DOD/MVP/MVVM/DDD/HFSM</text>
+
+    <!-- Card 3 -->
+    <rect x="518" y="0" width="243" height="130" rx="12" fill="#1E293B" stroke="#34D399" stroke-width="1.2"/>
+    <text x="536" y="30" fill="#34D399" font-size="15" font-weight="700" class="font">03 · 纯 C++20 P/Invoke</text>
+    <text x="536" y="56" fill="#E2E8F0" font-size="12.5" class="font">告别 godot-cpp / SCons 繁重编译</text>
+    <text x="536" y="78" fill="#94A3B8" font-size="12" class="font">SafeHandle + Pack=4 + 异常防火墙</text>
+    <text x="536" y="104" fill="#64748B" font-size="11.5" class="mono">[LibraryImport] + CMake 3.22+</text>
+
+    <!-- Card 4 -->
+    <rect x="777" y="0" width="243" height="130" rx="12" fill="#1E293B" stroke="#F59E0B" stroke-width="1.2"/>
+    <text x="795" y="30" fill="#FBBF24" font-size="15" font-weight="700" class="font">04 · 自动化守卫与沙盒测试</text>
+    <text x="795" y="56" fill="#E2E8F0" font-size="12.5" class="font">11 大类静态架构/命名/注册表审计</text>
+    <text x="795" y="78" fill="#94A3B8" font-size="12" class="font">无头 dotnet test + C++ ASan 隔离</text>
+    <text x="795" y="104" fill="#64748B" font-size="11.5" class="mono">verify_guardrails.py (v1.2)</text>
+  </g>
+</svg>

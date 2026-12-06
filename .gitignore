@@ -1,0 +1,47 @@
+# Godot 4+ cache, local credentials & imports metadata (Note: keep *.import and *.uid tracked!)
+.godot/
+.nomedia
+export_credentials.cfg
+
+# Isolated Test Sandbox (STRICT RULE: Never track Test directory in Git)
+/Test/
+Test/
+
+# .NET / C# Build Artifacts
+.mono/
+.generated/
+bin/
+obj/
+*.user
+*.suo
+*.userprefs
+*.DotSettings.user
+TestResults/
+
+# C++ CMake & Native Build Intermediates
+Src/Cpp/build/
+Src/Cpp/cmake-build-*/
+Src/Cpp/out/
+*.obj
+*.o
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.a
+
+# Python Tooling Bytecode
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Exported Game Builds
+Builds/
+Exports/
+
+# OS & Editor Junk
+.DS_Store
+Thumbs.db
+.vs/
+.vscode/
+.idea/

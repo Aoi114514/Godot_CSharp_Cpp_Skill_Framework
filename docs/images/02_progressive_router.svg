@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 450" width="1100" height="450">
+  <defs>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#38BDF8"/>
+    </marker>
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#34D399"/>
+    </marker>
+    <style>
+      .font { font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif; }
+      .mono { font-family: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Consolas, monospace; }
+    </style>
+  </defs>
+
+  <!-- Background -->
+  <rect x="4" y="4" width="1092" height="442" rx="16" fill="#0F172A" stroke="#334155" stroke-width="2"/>
+  <text x="36" y="42" fill="#F8FAFC" font-size="20" font-weight="800" class="font">AI Agent 三步渐进式披露路由协议 (Single-Entry Progressive Disclosure)</text>
+  <text x="36" y="66" fill="#94A3B8" font-size="13" class="font">严禁会话启动时全量读取子技能与模板 —— 每次仅按当前任务作用域按需加载对应规范与脚手架</text>
+
+  <!-- Stage 0: Entry Shims -->
+  <rect x="36" y="96" width="210" height="316" rx="12" fill="#1E293B" stroke="#475569" stroke-width="1.5"/>
+  <rect x="52" y="114" width="178" height="28" rx="6" fill="#0F172A"/>
+  <text x="141" y="133" text-anchor="middle" fill="#38BDF8" font-size="13" font-weight="700" class="font">会话冷启动入口</text>
+
+  <rect x="52" y="158" width="178" height="58" rx="8" fill="#172554" stroke="#3B82F6" stroke-width="1.2"/>
+  <text x="141" y="182" text-anchor="middle" fill="#EFF6FF" font-size="13.5" font-weight="700" class="mono">AGENTS.md / CLAUDE.md</text>
+  <text x="141" y="202" text-anchor="middle" fill="#93C5FD" font-size="11.5" class="font">跨平台零软链引导契约</text>
+
+  <line x1="141" y1="216" x2="141" y2="246" stroke="#38BDF8" stroke-width="2" marker-end="url(#arrowBlue)"/>
+
+  <rect x="52" y="250" width="178" height="84" rx="8" fill="#0C4A6E" stroke="#38BDF8" stroke-width="1.6"/>
+  <text x="141" y="276" text-anchor="middle" fill="#F0F9FF" font-size="14" font-weight="700" class="mono">SKILL.md</text>
+  <text x="141" y="298" text-anchor="middle" fill="#7DD3FC" font-size="12" class="font">唯一初始加载 (~250 Tokens)</text>
+  <text x="141" y="318" text-anchor="middle" fill="#BAE6FD" font-size="11" class="font">轻量主目录与派发路由表</text>
+
+  <text x="141" y="372" text-anchor="middle" fill="#64748B" font-size="11.5" class="font">兼容 Claude / Codex / Cursor</text>
+  <text x="141" y="390" text-anchor="middle" fill="#64748B" font-size="11.5" class="font">Antigravity / DSH 等主流 Agent</text>
+
+  <!-- Arrow Stage 0 -> Stage 1 -->
+  <line x1="246" y1="254" x2="282" y2="254" stroke="#38BDF8" stroke-width="2.2" marker-end="url(#arrowBlue)"/>
+
+  <!-- Stage 1: Pre-Flight Gate -->
+  <rect x="286" y="96" width="236" height="316" rx="12" fill="#1E293B" stroke="#818CF8" stroke-width="1.5"/>
+  <rect x="302" y="114" width="204" height="28" rx="6" fill="#0F172A"/>
+  <text x="404" y="133" text-anchor="middle" fill="#A5B4FC" font-size="13" font-weight="700" class="font">Step 1 · 编码前强制门禁</text>
+
+  <rect x="302" y="158" width="204" height="72" rx="8" fill="#312E81" stroke="#818CF8" stroke-width="1.2"/>
+  <text x="404" y="181" text-anchor="middle" fill="#EEF2FF" font-size="13" font-weight="700" class="mono">project-profile.yaml</text>
+  <text x="404" y="201" text-anchor="middle" fill="#C7D2FE" font-size="11.5" class="font">检查 primary_architecture</text>
+  <text x="404" y="219" text-anchor="middle" fill="#FCD34D" font-size="11" font-weight="600" class="font">若为 UNSET 立即暂停询问用户</text>
+
+  <rect x="302" y="244" width="204" height="68" rx="8" fill="#1E1B4B" stroke="#6366F1" stroke-width="1.2"/>
+  <text x="404" y="268" text-anchor="middle" fill="#E0E7FF" font-size="12.5" font-weight="700" class="mono">utility-registry.md</text>
+  <text x="404" y="289" text-anchor="middle" fill="#A5B4FC" font-size="11.5" class="font">防重复造轮子：先查 7 组预置工具</text>
+
+  <rect x="302" y="326" width="204" height="68" rx="8" fill="#1E1B4B" stroke="#6366F1" stroke-width="1.2"/>
+  <text x="404" y="350" text-anchor="middle" fill="#E0E7FF" font-size="12.5" font-weight="700" class="mono">module-interface-catalog.md</text>
+  <text x="404" y="371" text-anchor="middle" fill="#A5B4FC" font-size="11.5" class="font">跨模块调用仅走单一门面接口</text>
+
+  <!-- Arrow Stage 1 -> Stage 2 -->
+  <line x1="522" y1="254" x2="558" y2="254" stroke="#38BDF8" stroke-width="2.2" marker-end="url(#arrowBlue)"/>
+
+  <!-- Stage 2: On-Demand Subskills -->
+  <rect x="562" y="96" width="256" height="316" rx="12" fill="#1E293B" stroke="#34D399" stroke-width="1.5"/>
+  <rect x="578" y="114" width="224" height="28" rx="6" fill="#0F172A"/>
+  <text x="690" y="133" text-anchor="middle" fill="#6EE7B7" font-size="13" font-weight="700" class="font">Step 2 · 按需读取子技能与模板</text>
+
+  <g font-size="11.5" fill="#E2E8F0" class="mono">
+    <rect x="578" y="152" width="224" height="27" rx="5" fill="#064E3B"/>
+    <text x="588" y="170" fill="#A7F3D0">00-project-bootstrap.md</text>
+
+    <rect x="578" y="184" width="224" height="27" rx="5" fill="#064E3B"/>
+    <text x="588" y="202" fill="#A7F3D0">01-architecture-layers.md</text>
+
+    <rect x="578" y="216" width="224" height="27" rx="5" fill="#064E3B"/>
+    <text x="588" y="234" fill="#A7F3D0">02-coding-naming-perf.md</text>
+
+    <rect x="578" y="248" width="224" height="27" rx="5" fill="#064E3B"/>
+    <text x="588" y="266" fill="#A7F3D0">03-cpp-pinvoke-safety.md</text>
+
+    <rect x="578" y="280" width="224" height="27" rx="5" fill="#064E3B"/>
+    <text x="588" y="298" fill="#A7F3D0">04-godot-prefab-scene.md</text>
+
+    <rect x="578" y="312" width="224" height="27" rx="5" fill="#064E3B"/>
+    <text x="588" y="330" fill="#A7F3D0">05-asset-blender-svg.md</text>
+
+    <rect x="578" y="344" width="224" height="27" rx="5" fill="#064E3B"/>
+    <text x="588" y="362" fill="#A7F3D0">06-utils / 07-isolated-testing</text>
+  </g>
+  <text x="690" y="394" text-anchor="middle" fill="#94A3B8" font-size="11.5" class="font">+ 15 个确定性 .tpl 脚手架模板</text>
+
+  <!-- Arrow Stage 2 -> Stage 3 -->
+  <line x1="818" y1="254" x2="854" y2="254" stroke="#34D399" stroke-width="2.2" marker-end="url(#arrowGreen)"/>
+
+  <!-- Stage 3: Post-Task Verification -->
+  <rect x="858" y="96" width="206" height="316" rx="12" fill="#1E293B" stroke="#F59E0B" stroke-width="1.5"/>
+  <rect x="874" y="114" width="174" height="28" rx="6" fill="#0F172A"/>
+  <text x="961" y="133" text-anchor="middle" fill="#FCD34D" font-size="13" font-weight="700" class="font">Step 3 · 交付前闭环校验</text>
+
+  <rect x="874" y="158" width="174" height="68" rx="8" fill="#451A03" stroke="#F59E0B" stroke-width="1.2"/>
+  <text x="961" y="182" text-anchor="middle" fill="#FEF3C7" font-size="12.5" font-weight="700" class="font">双向同步三张注册表</text>
+  <text x="961" y="203" text-anchor="middle" fill="#FDE68A" font-size="11" class="font">Module / Utility / Asset</text>
+
+  <rect x="874" y="240" width="174" height="68" rx="8" fill="#451A03" stroke="#F59E0B" stroke-width="1.2"/>
+  <text x="961" y="264" text-anchor="middle" fill="#FEF3C7" font-size="12" font-weight="700" class="mono">toggle_test_gdignore</text>
+  <text x="961" y="285" text-anchor="middle" fill="#FDE68A" font-size="11" class="font">确保 Test/.gdignore 导出隔离</text>
+
+  <rect x="874" y="322" width="174" height="72" rx="8" fill="#065F46" stroke="#34D399" stroke-width="1.5"/>
+  <text x="961" y="348" text-anchor="middle" fill="#ECFDF5" font-size="12.5" font-weight="700" class="mono">verify_guardrails.py</text>
+  <text x="961" y="368" text-anchor="middle" fill="#A7F3D0" font-size="11" class="font">11 项静态规则 0 违规放行</text>
+</svg>

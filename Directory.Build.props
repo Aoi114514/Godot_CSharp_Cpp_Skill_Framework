@@ -1,0 +1,29 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14.0</LangVersion>
+    <RollForward>LatestMajor</RollForward>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <!-- Root Game Project Governance (applies even if Godot Editor generates <ProjectName>.csproj) -->
+  <PropertyGroup Condition="'$(MSBuildProjectDirectory)/' == '$(MSBuildThisFileDirectory)' or '$(MSBuildProjectDirectory)\' == '$(MSBuildThisFileDirectory)'">
+    <DefaultItemExcludes>$(DefaultItemExcludes);Src/Cpp/**;Test/CSharpTests/**;Test/CppTests/**;.agents/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <!-- Strip all Test/ and Editor-only addons/ scripts from ExportRelease game builds -->
+  <PropertyGroup Condition="('$(MSBuildProjectDirectory)/' == '$(MSBuildThisFileDirectory)' or '$(MSBuildProjectDirectory)\' == '$(MSBuildThisFileDirectory)') and '$(Configuration)' == 'ExportRelease'">
+    <DefaultItemExcludes>$(DefaultItemExcludes);Test/**;addons/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <!-- Expose internal Logic/Data classes exclusively to the standalone Test runner -->
+  <ItemGroup Condition="'$(MSBuildProjectDirectory)/' == '$(MSBuildThisFileDirectory)' or '$(MSBuildProjectDirectory)\' == '$(MSBuildThisFileDirectory)'">
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>GodotFramework.Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

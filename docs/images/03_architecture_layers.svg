@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 520" width="1100" height="520">
+  <defs>
+    <marker id="downArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#60A5FA"/>
+    </marker>
+    <style>
+      .font { font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif; }
+      .mono { font-family: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Consolas, monospace; }
+    </style>
+  </defs>
+
+  <rect x="4" y="4" width="1092" height="512" rx="16" fill="#0F172A" stroke="#334155" stroke-width="2"/>
+  <text x="36" y="40" fill="#F8FAFC" font-size="20" font-weight="800" class="font">Src/ 五级单向分层架构与资源/测试隔离全景图</text>
+  <text x="36" y="64" fill="#94A3B8" font-size="13" class="font">严格自顶向下单向依赖（内层绝对禁止引用外层），跨模块通信仅允许依赖唯一门面文件 I&lt;Module&gt;Module.cs / &lt;module&gt;_api.h</text>
+
+  <!-- Left Column: 5 Unidirectional Code Layers -->
+  <!-- Layer 1: Bootstrap -->
+  <rect x="36" y="86" width="660" height="66" rx="10" fill="#1E293B" stroke="#C084FC" stroke-width="1.6"/>
+  <text x="56" y="114" fill="#E9D5FF" font-size="15" font-weight="700" class="font">1. Bootstrap 组合根层</text>
+  <text x="245" y="114" fill="#C084FC" font-size="12.5" class="mono">Src/CSharp/Bootstrap/GameBootstrap.cs</text>
+  <text x="56" y="137" fill="#CBD5E1" font-size="12" class="font">职责：启动期按 Data → Logic → Presentation 注入组装；退出期逆序 Dispose() 释放 C++ 句柄与对象池</text>
+
+  <line x1="366" y1="152" x2="366" y2="168" stroke="#60A5FA" stroke-width="2" marker-end="url(#downArrow)"/>
+
+  <!-- Layer 2: Presentation -->
+  <rect x="36" y="172" width="660" height="74" rx="10" fill="#1E293B" stroke="#38BDF8" stroke-width="1.6"/>
+  <text x="56" y="200" fill="#E0F2FE" font-size="15" font-weight="700" class="font">2. Presentation 表现层</text>
+  <text x="245" y="200" fill="#38BDF8" font-size="12.5" class="mono">Src/CSharp/Presentation/&lt;Module&gt;/</text>
+  <text x="56" y="222" fill="#CBD5E1" font-size="12" class="font">职责：绑定 .tscn 预制体根节点 (Node2D/Node3D/Control)、输入采样、MultiMesh 批量渲染提交</text>
+  <text x="56" y="239" fill="#FCA5A5" font-size="11.5" class="font">严禁：✕ new Node() 动态拼节点   ✕ 脆弱 GetNode("../../")   ✕ 直接写业务公式或越层调用 P/Invoke</text>
+
+  <line x1="366" y1="246" x2="366" y2="262" stroke="#60A5FA" stroke-width="2" marker-end="url(#downArrow)"/>
+
+  <!-- Layer 3: Logic (Split C# + C++20) -->
+  <rect x="36" y="266" width="660" height="86" rx="10" fill="#1E293B" stroke="#34D399" stroke-width="1.6"/>
+  <text x="56" y="292" fill="#ECFDF5" font-size="15" font-weight="700" class="font">3. Logic 核心逻辑层（双语言协同）</text>
+  <rect x="54" y="302" width="306" height="40" rx="6" fill="#064E3B"/>
+  <text x="66" y="320" fill="#A7F3D0" font-size="12" font-weight="700" class="mono">C# .NET 10: Src/CSharp/Logic/&lt;Mod&gt;/</text>
+  <text x="66" y="336" fill="#D1FAE5" font-size="11" class="font">实现主玩法架构 (ECS/MVP/MVVM/DDD/HFSM) + [LibraryImport]</text>
+
+  <rect x="374" y="302" width="306" height="40" rx="6" fill="#065F46"/>
+  <text x="386" y="320" fill="#6EE7B7" font-size="12" font-weight="700" class="mono">C++20: Src/Cpp/&lt;Mod&gt;/*_api.h</text>
+  <text x="386" y="336" fill="#D1FAE5" font-size="11" class="font">纯标准 C++ SIMD/寻路/空间哈希内核 (含 .gdignore 隔离)</text>
+
+  <line x1="366" y1="352" x2="366" y2="368" stroke="#60A5FA" stroke-width="2" marker-end="url(#downArrow)"/>
+
+  <!-- Layer 4: Data -->
+  <rect x="36" y="372" width="660" height="62" rx="10" fill="#1E293B" stroke="#FBBF24" stroke-width="1.6"/>
+  <text x="56" y="398" fill="#FEF3C7" font-size="15" font-weight="700" class="font">4. Data 纯数据契约层</text>
+  <text x="245" y="398" fill="#FBBF24" font-size="12.5" class="mono">Src/CSharp/Data/&lt;Module&gt;/</text>
+  <text x="56" y="421" fill="#CBD5E1" font-size="12" class="font">职责：跨语言共享 POD 结构体 (Sequential, Pack=4)、只读配置表 Schema、存档快照 DTO（零 Godot Node 依赖）</text>
+
+  <line x1="366" y1="434" x2="366" y2="450" stroke="#60A5FA" stroke-width="2" marker-end="url(#downArrow)"/>
+
+  <!-- Layer 5: Utils -->
+  <rect x="36" y="454" width="660" height="46" rx="10" fill="#1E293B" stroke="#94A3B8" stroke-width="1.5"/>
+  <text x="56" y="482" fill="#F1F5F9" font-size="14.5" font-weight="700" class="font">5. Utils 通用底座层</text>
+  <text x="225" y="482" fill="#94A3B8" font-size="12" class="mono">NativeInterop · MemoryPool · PrefabPool · GodotCache · MathSpatial · Diagnostics · NativeAbi</text>
+
+  <!-- Right Column: Assets & Test Isolation -->
+  <rect x="722" y="86" width="342" height="236" rx="12" fill="#1E293B" stroke="#38BDF8" stroke-width="1.4"/>
+  <text x="742" y="114" fill="#38BDF8" font-size="15" font-weight="700" class="font">非代码资源域 assets/&lt;type&gt;/&lt;purpose&gt;/</text>
+  <text x="742" y="136" fill="#94A3B8" font-size="11.5" class="font">全小写 snake_case 命名 + Git LFS 管理二进制产物</text>
+  <g font-size="12" fill="#E2E8F0" class="mono">
+    <text x="742" y="164">├─ scenes/    (boot, prefabs_*, levels_*)</text>
+    <text x="742" y="186">├─ configs/   (gameplay_tables, balance_*)</text>
+    <text x="742" y="208">├─ materials/ &amp; fonts/ (.tres / .ttf)</text>
+    <text x="742" y="230">├─ models/    (Blender .glb, -Z forward)</text>
+    <text x="742" y="252">├─ svg/       (ThorVG 纯白可染色矢量图标)</text>
+    <text x="742" y="274">├─ textures/ &amp; shaders/ &amp; audio/</text>
+    <text x="742" y="296">└─ native/    (win_x64, linux_x64, macos)</text>
+  </g>
+
+  <rect x="722" y="338" width="342" height="162" rx="12" fill="#1E293B" stroke="#F59E0B" stroke-width="1.4"/>
+  <text x="742" y="366" fill="#FBBF24" font-size="15" font-weight="700" class="font">隔离测试沙盒 Test/（永不入 Git）</text>
+  <text x="742" y="388" fill="#CBD5E1" font-size="11.5" class="font">三重防护：.gitignore + MSBuild 剔除 + .gdignore</text>
+  <g font-size="12" fill="#FDE68A" class="mono">
+    <text x="742" y="416">├─ CSharpTests/   (.NET 10 xUnit 无头测试)</text>
+    <text x="742" y="440">├─ CppTests/      (C++20 ASan/UBSan 检测)</text>
+    <text x="742" y="464">└─ SandboxScenes/ (编辑器压测场景沙盒)</text>
+  </g>
+  <text x="742" y="486" fill="#94A3B8" font-size="11" class="font">通过 InternalsVisibleTo 直测 internal 逻辑类</text>
+</svg>

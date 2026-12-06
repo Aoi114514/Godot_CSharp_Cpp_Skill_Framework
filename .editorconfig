@@ -1,0 +1,67 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+indent_size = 4
+trim_trailing_whitespace = true
+
+[*.{yaml,yml,json,tscn,tres,cfg,props,targets,csproj}]
+indent_size = 2
+
+[*.{cpp,h,hpp,c,cc}]
+indent_size = 4
+
+[*.cs]
+# Naming Styles Enforcement (Aligned with subskills/02-coding-naming-perf.md)
+# 1a. Constant fields -> ALL_UPPER_SNAKE_CASE
+dotnet_naming_style.upper_snake_case_style.capitalization = all_upper
+dotnet_naming_style.upper_snake_case_style.word_separator = _
+
+dotnet_naming_symbols.constant_fields_group.applicable_kinds = field
+dotnet_naming_symbols.constant_fields_group.applicable_accessibilities = *
+dotnet_naming_symbols.constant_fields_group.required_modifiers = const
+
+dotnet_naming_rule.constants_must_be_upper_snake.symbols = constant_fields_group
+dotnet_naming_rule.constants_must_be_upper_snake.style = upper_snake_case_style
+dotnet_naming_rule.constants_must_be_upper_snake.severity = warning
+
+# 1b. Enum members -> ALL_UPPER_SNAKE_CASE (separate symbol group: enum_member has no `const` modifier in Roslyn)
+dotnet_naming_symbols.enum_members_group.applicable_kinds = enum_member
+dotnet_naming_symbols.enum_members_group.applicable_accessibilities = *
+
+dotnet_naming_rule.enum_members_must_be_upper_snake.symbols = enum_members_group
+dotnet_naming_rule.enum_members_must_be_upper_snake.style = upper_snake_case_style
+dotnet_naming_rule.enum_members_must_be_upper_snake.severity = warning
+
+# 2a. Types, Methods, Properties, Events -> PascalCase
+dotnet_naming_style.pascal_case_style.capitalization = pascal_case
+
+dotnet_naming_symbols.types_and_methods.applicable_kinds = class, struct, interface, enum, method, property, delegate, event
+dotnet_naming_symbols.types_and_methods.applicable_accessibilities = *
+
+dotnet_naming_rule.types_and_methods_must_be_pascal.symbols = types_and_methods
+dotnet_naming_rule.types_and_methods_must_be_pascal.style = pascal_case_style
+dotnet_naming_rule.types_and_methods_must_be_pascal.severity = warning
+
+# 2b. Non-private static fields (Global Static Variables) -> PascalCase
+dotnet_naming_symbols.global_static_fields.applicable_kinds = field
+dotnet_naming_symbols.global_static_fields.applicable_accessibilities = public, internal, protected
+dotnet_naming_symbols.global_static_fields.required_modifiers = static
+
+dotnet_naming_rule.global_static_fields_must_be_pascal.symbols = global_static_fields
+dotnet_naming_rule.global_static_fields_must_be_pascal.style = pascal_case_style
+dotnet_naming_rule.global_static_fields_must_be_pascal.severity = warning
+
+# 3. Private transient / backing fields -> _camelCase
+dotnet_naming_style.underscore_camel_style.capitalization = camel_case
+dotnet_naming_style.underscore_camel_style.required_prefix = _
+
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+
+dotnet_naming_rule.private_fields_must_have_underscore.symbols = private_fields
+dotnet_naming_rule.private_fields_must_have_underscore.style = underscore_camel_style
+dotnet_naming_rule.private_fields_must_have_underscore.severity = warning
