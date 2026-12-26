@@ -1,19 +1,14 @@
-using System;
-
-namespace GodotFramework.__LAYER__.__MODULE_NAME__;
+namespace __ROOT_NAMESPACE__.__LAYER__.__MODULE_NAME__;
 
 /// <summary>
-/// Unified public contract for the <c>__MODULE_NAME__</c> module (<c>Src/CSharp/__LAYER__/__MODULE_NAME__/</c>).
-/// Cross-module consumers MUST depend strictly on this single interface file.
+/// Consumer-facing contract for <c>Src/CSharp/__LAYER__/__MODULE_NAME__/</c>.
 /// </summary>
 /// <remarks>
-/// Module: <c>__LAYER__.__MODULE_NAME__</c> | Submodules aggregated via properties if applicable.
-/// Concrete implementations remain <c>internal</c> and are wired inside <c>Src/CSharp/Bootstrap/</c>.
+/// The composition root wires implementations and manages owned resources separately.
 /// </remarks>
-public interface I__MODULE_NAME__Module : IDisposable
+// Use the full interface name as the filename stem: Data/Combat => ICombatDataModule;
+// Logic/Combat => ICombatModule. Omit this facade if there are no public operations.
+public interface __CONTRACT_NAME__
 {
-    /// <summary>
-    /// Initializes module state and binds dependencies.
-    /// </summary>
-    void Initialize();
+    // Replace with the actual queries or commands required by consumers.
 }

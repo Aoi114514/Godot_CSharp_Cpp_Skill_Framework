@@ -1,0 +1,22 @@
+{
+  "phases": ["resolve", "publish"],
+  "external": ["DamageCommands"],
+  "systems": [
+    {
+      "id": "damage_resolution", "phase": "resolve", "owner": "SimulationWorld",
+      "lifetime": "world", "reads": ["DamageCommands"], "previous": ["HealthState"],
+      "writes": ["HealthState"], "initial": "Spawn health or restored save before the first tick",
+      "failure": "Reject invalid entity generation without changing health",
+      "verify": ["Same command sequence applies damage once; rejected input leaves health unchanged"]
+    },
+    {
+      "id": "health_publication", "phase": "publish", "owner": "SimulationWorld",
+      "lifetime": "world", "reads": ["HealthState"], "writes": ["HealthSnapshot"],
+      "failure": "Keep previous complete snapshot if publication fails",
+      "verify": ["Published tick and health match the committed state"]
+    }
+  ],
+  "queues": [
+    {"data": "DamageCommands", "capacity": 128, "overflow": "reject", "metric": "rejectedDamageCommands"}
+  ]
+}

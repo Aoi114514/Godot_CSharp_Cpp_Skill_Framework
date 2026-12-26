@@ -1,78 +1,39 @@
-# Subskill 02: Naming Rules, Structured Comments & High-Abstraction Performance
+# 02 · 让名字说明状态、单位与边界
 
-## 1. Mandatory Identifier Naming Convention (C# & C++)
-Follow these exact casing and prefix rules across **both C# and C++** under `Src/`. Pay special attention to the distinction between **semantic local variables (`camelCase`)** and **temporary/transient variables (`_camelCase`)**:
+## 1. 每种语言按其习惯命名
 
-| Category | Convention | Concrete Scope & Mandatory Examples |
-| :--- | :--- | :--- |
-| **Constants / Macros / Enum Values** | `ALL_UPPER_SNAKE_CASE` | All `const`, `constexpr`, `#define`, and `enum` members (enforced via separate `constant_fields_group` & `enum_members_group` in `.editorconfig`).<br>✅ `MAX_BULLET_COUNT`, `DEFAULT_GRAVITY_ACCEL`, `ERR_NULL_ARGUMENT` |
-| **Classes / Structs / Interfaces / Delegates** | `PascalCase` | Types start with an uppercase letter; C# interfaces start with `I`.<br>✅ `SpatialHashGrid`, `AgentKinematicsDto`, `ICombatModule` |
-| **Methods / Member & Module Functions** | `PascalCase` | All public, internal, protected, and private class/module functions.<br>✅ `StepWorldSimulation()`, `TryAcquireInstance()`, `ComputeDamage()` |
-| **Global Variables / Static Global Properties** | `PascalCase` | Any `public` / `internal` / `protected` `static` field or property accessible across scopes.<br>✅ `GlobalFrameCounter`, `ActivePhysicsTickRate` |
-| **Semantic Local Variables & Parameters** | `camelCase` | Function parameters, named domain variables whose meaning persists across the main business logic of a method, and local lambda/helper variables.<br>✅ `deltaTime`, `playerHealthState`, `spawnOrigin`, `filterPredicate` |
-| **Temporary Variables & Private Transient Fields** | **`_camelCase`** *(MUST start with `_`)* | **MANDATORY `_` prefix** for ALL short-lived / scratch / transient variables:<br>1. Loop indices & iterators: `for (int _index = 0; ...)`, `foreach (var _item in ...)`<br>2. Pointer pins & `using` handles: `fixed (AgentDto* _agentsPtr = ...)`, `using var _rentedBuffer = ...`<br>3. Intermediate math/swap/parse scratch values: `float _distSq = ...;`, `int _nativeErr = ...;`, `if (dict.TryGetValue(key, out var _foundVal))`<br>4. Private class backing/transient cache fields: `private Vector3 _cachedVelocity;` |
+| 对象 | C# | C++20 |
+|---|---|---|
+| 命名空间 | `Studio.Game.Simulation` | `game::simulation` |
+| 类型、方法、枚举成员 | `MotionState`、`ResolveContacts`、`Grounded` | 同左，既有 C ABI 符号优先 |
+| 参数、局部、迭代、临时租用或固定 | `deltaSeconds`、`i`、`rental`、`itemsPtr` | `deltaSeconds`、`i`、`scratch` |
+| 私有实例字段 | `_velocity` | `velocity_` |
+| 私有静态字段 | `s_activeCount` | 遵循所在库约定，避免可变全局量 |
+| 编译期常量、宏 | `MAX_ENTITY_COUNT` | `MAX_ENTITY_COUNT`、`STORM_API_EXPORT` |
+| 文件 | 以主要类型命名，接口有 `I` 前缀；Godot 脚本与挂载类同名 | `snake_case.cpp`、`snake_case.hpp`、`spatial_sim_api.h` |
 
-### Quick Naming Self-Check Example
+不要猜局部变量是“临时”还是“业务”变量。`_Ready`、`_PhysicsProcess`、生成代码、外部库、持久化字段与已有公开 ABI 保持契约；不要批量改名。C++ 避开双下划线、下划线接大写、全局下划线前缀等保留标识符。`.editorconfig` 覆盖部分 C# 风格；代码语义与 C++ 约定由评审及项目已有工具负责，不靠 Python 正则替代编译器。
+
+## 2. 让易混淆的量无法悄悄互换
+
+- 区分 `simulationTick` / `renderFrame`、`deltaSeconds` / `durationMs`、`yawRadians` / `yawDegrees`、`elementCount` / `byteCount` / `capacity`、`distanceSquared` / `distance`。
+- 区分 `worldPosition`、`localPosition`、`chunkCoord`、`ringSlot`；`entityId` 是身份，`denseIndex` 是存储位置，`generation` 防止复用旧引用，`revision` 判断内容更新。跨边界容易传错才引入 `readonly record struct` 语义类型，禁止无理由改变 ABI 布局。
+- 按实际职责命名 `MovementSystem`、`MotionState`、`FireCommand`、`DamageAppliedEvent`、`WorldSnapshot`、`ContactBuffer`、`WorldHandle`、`GodotInputAdapter`。只有真实替换契约才建接口；不要用 `Manager`、`Util`、`Impl` 遮住职责。
+- 对公开 API、资源持有者与非显然算法，C# XML / C++ Doxygen 记录单位、有效期、可写性、失败路径、线程条件和测得成本。不要把“通常复用”写成“永不分配”。简单局部代码无需重复释义。
+
 ```csharp
-public sealed class BallisticsCalculator
+public static void Integrate(Span<float> positionsMeters,
+    ReadOnlySpan<float> velocitiesMetersPerSecond, float deltaSeconds)
 {
-    public const float GRAVITY_CONSTANT = 9.81f;
-    public static int GlobalCalculationCount = 0;
-
-    private float _lastStepDuration;
-
-    public void UpdateTrajectories(Span<ProjectileDto> activeProjectiles, float deltaTime)
-    {
-        // Semantic local variable -> camelCase (represents domain rule across method)
-        float dragMultiplier = MathF.Max(0.0f, 1.0f - 0.05f * deltaTime);
-
-        // Loop index & intermediate scratch values -> MUST start with `_`
-        for (int _index = 0; _index < activeProjectiles.Length; _index++)
-        {
-            ref ProjectileDto _currentProj = ref activeProjectiles[_index];
-            float _verticalDrop = GRAVITY_CONSTANT * deltaTime;
-            _currentProj.VelocityY = (_currentProj.VelocityY - _verticalDrop) * dragMultiplier;
-            _currentProj.PosY += _currentProj.VelocityY * deltaTime;
-        }
-
-        _lastStepDuration = deltaTime;
-        GlobalCalculationCount++;
-    }
+    if (positionsMeters.Length != velocitiesMetersPerSecond.Length)
+        throw new ArgumentException("Mismatched movement buffers.");
+    for (int i = 0; i < positionsMeters.Length; i++)
+        positionsMeters[i] += velocitiesMetersPerSecond[i] * deltaSeconds;
 }
 ```
 
----
+## 3. 按预算优化
 
-## 2. Mandatory Commenting Standard
-Every file, interface, class, and non-trivial method MUST include concise, structured comments so neither humans nor AI agents misinterpret ownership, performance cost, or side effects:
-
-* **C# XML Documentation Template**:
-```csharp
-/// <summary>
-/// Solves 2D broadphase collision pairs over a contiguous unmanaged buffer via native C++ grid.
-/// </summary>
-/// <remarks>
-/// Module: <c>Logic.SpatialSim</c> | Alloc-Free: <c>true</c> | Thread-Safe: <c>false (single world handle)</c>
-/// Reuse Note: Use <see cref="GodotFramework.Utils.MemoryPool.SpanBufferRental{T}"/> for pair output buffers.
-/// </remarks>
-```
-
-* **C++ Header Doxygen Template**:
-```cpp
-/**
- * @brief Advances velocity integration and boundary clamping for a contiguous batch of agents.
- * @note Module: SpatialSim | Alloc-Free: true | Thread-Safe: true (disjoint buffers)
- * @return 0 (STATUS_OK) on success; negative error code matching NativeErrorGuard on failure.
- */
-```
-
----
-
-## 3. Budget first; optimize the measured bottleneck
-1. Record workload, hardware, renderer, warmup and frame-time distribution. A missing profile budget is unknown, not a zero-allocation mandate. Prefer simple C# and the existing pipeline. Fix algorithms, update frequency and data locality before considering native dispatch or compute. Measure transfer, synchronization and memory costs as well as kernel time. Keep the simpler implementation if end-to-end benefit is absent.
-2. For measured throughput problems, try batching across entities (`ExecuteBatch(Span<T> batch, float dt)`), not one native call per entity. Inspect actual allocations and timing rather than promising JIT inlining. Over 450 lines is a review cue: split by owner or phase, not line count alone.
-3. **Hot-path defaults** (the static LINQ import heuristic cannot infer call frequency; justify a cold import with `using System.Linq; // GUARDRAIL_ALLOW_LINQ: startup table sort`):
-   - **NO `System.Linq`** (`.Where`, `.Select`, `.ToList`, `.OrderBy`) in per-frame or per-tick gameplay paths.
-   - **NO Boxing / Closure Captures**: Never pass `struct` instances as `object` or capture local variables in per-frame lambdas.
-   - **NO Runtime String Lookups**: Always fetch Godot `StringName` values via `StringNameCache.Get(...)` (`Src/CSharp/Utils/GodotCache/`).
-   - **NO Per-Frame `GetNode<T>("path")`**: Inject node dependencies via `[Export]` and validate once in `_Ready()` via `GodotContractUtil.EnsureExportAssigned(...)`.
+1. 与 08、12 配合，记录硬件、渲染器、负载、预热、p50/p95、峰值、分配与跨端数据量。未配置预算不代表必须零分配。先看算法、频率、布局与同步，再实测批处理、原生或 GPU 的端到端收益。收益不足保留简单实现。
+2. 热点避免不必要的 LINQ、装箱、闭包与逐实体原生调用。静态导入检查不知道频率；冷路径确需时同一行注明 `using System.Linq; // GUARDRAIL_ALLOW_LINQ: startup table sort`。
+3. 缓存热路径的 Godot `StringName`、节点与资源引用；优先 `[Export]` 注入并在 `_Ready()` 验证。超过 450 行先按写者与执行阶段复核，不能为行数机械拆文件。

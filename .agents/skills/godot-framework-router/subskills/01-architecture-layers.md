@@ -1,97 +1,43 @@
-# Subskill 01: Three-Layer Separation, User Primary Architecture & Module Organization
+# 01 · 按数据所有权组织游戏代码
 
-## 1. Unidirectional Layer Hierarchy (`Src/`)
-All code under `Src/` MUST obey strict top-down unidirectional dependency:
-`Bootstrap` (Composition Root) ──▶ `Presentation Layer` ──▶ `Logic Layer` ──▶ `Data Layer` ──▶ `Utils`
-Inner layers MUST NEVER reference outer layers (`Utils` knows nothing of domain layers; `Data` knows nothing of `Logic` or `Godot.Node`; `Logic` knows nothing of `Presentation` UI/Nodes; `Presentation` never references `Bootstrap`).
+先找已有入口、读者、写者和项目约定。一个功能不等于一个模块；一个公开边界也不等于一个文件。新项目默认 Modular，`architecture.domains` 可按领域组合状态机、MVP、DDD、数据导向模拟等。不要为了目录或模式重写其他领域。涉及跨帧运行先按 12 追踪一次状态变换。
 
-| Layer | Directory Root | Responsibilities & Allowed Dependencies | Strictly Forbidden |
-| :--- | :--- | :--- | :--- |
-| **Composition Root** (`Bootstrap`) | `Src/CSharp/Bootstrap/`<br>`assets/scenes/boot/` | • Startup dependency wiring (`Data -> Logic -> Presentation`)<br>• Deterministic reverse-order `IDisposable.Dispose()` & `PrefabPoolUtil.ClearAll()` on shutdown | • Implementing gameplay formulas or UI widget rendering<br>• Direct C++ `P/Invoke` declarations (`[LibraryImport]`)<br>• Being imported by `Presentation`, `Logic`, `Data`, or `Utils` |
-| **Presentation Layer** (`Presentation`) | `Src/CSharp/Presentation/<Module>/`<br>`assets/scenes/` | • Godot `Node`, `Node2D`, `Node3D`, `Control` view binders attached to `.tscn` prefabs<br>• Input polling (`Input`), camera control, audio playback, tweening, animation tree triggers<br>• Bulk visual submission (`MultiMesh`, `RenderingServer`) reading snapshots from Logic/Data | • Mutating core gameplay state directly<br>• Implementing combat/economy/AI formulas<br>• Direct `P/Invoke` calls (`[LibraryImport]`) into C++ libraries |
-| **Logic Layer** (`Logic`) | `Src/CSharp/Logic/<Module>/`<br>`Src/Cpp/<Module>/` | • **C# Logic**: Pure C# classes/systems implementing `primary_architecture`, state machines, rule orchestration, and `.NET 10` `[LibraryImport]` C++ bridges<br>• **C++ Backend**: Headless native dynamic libraries (`extern "C"`) executing SIMD math, spatial queries, pathfinding, procedural algorithms, or physics simulation | • Inheriting from `Godot.Node` or traversing SceneTree (`GetNode`, `GetTree`)<br>• Including `godot_cpp/` headers in C++ (strictly pure standard C++20 via Scheme 2 `P/Invoke`) |
-| **Data Layer** (`Data`) | `Src/CSharp/Data/<Module>/`<br>`assets/configs/` | • Unmanaged POD structs (`[StructLayout(LayoutKind.Sequential, Pack = 4)]`) shared with C++<br>• Immutable config schemas (`assets/configs/` JSON/Luban/binary tables, SQLite row DTOs)<br>• Save/Load state snapshots, reactive value containers, repository interfaces | • Calling Logic services or Presentation nodes<br>• Direct `P/Invoke` calls (`[LibraryImport]`) or holding raw pointers without `SafeHandle` |
+## 1. 两种可共存的组织方式
 
----
+路径相对 `Src/CSharp/`。按需创建，禁止先生成整棵空目录。依赖指源码引用，不代表运行顺序。**领域方定义所需的查询/提交契约，外层实现，Bootstrap 注入**。跨模块只使用已公开的契约，不触碰他人的可变存储或内部命名空间。
 
-## 2. Choose patterns per domain, not per game
-Preserve existing contracts. Consult `architecture.domains` before the default `primary_architecture`. Modular means ordinary C# features with local state and explicit dependencies. The following patterns **can coexist**, e.g. a StateChart player, MVP HUD and data-oriented simulation. They are examples, not dependency, pooling or native requirements. If unset on an existing project, document the observed arrangement before adding a new module. Do not migrate other domains.
+| 目录 | 所有权与边界 |
+|---|---|
+| `Bootstrap/` | 组合根。装配、启动、停止生产、等待任务、逆序释放；不写玩法公式，不声明原生导入。 |
+| `Foundation/` | 无游戏、引擎和平台依赖的算法、集合、内存与基础类型。 |
+| `Runtime/` | 时钟、调度、任务协调、性能采样；不调用具体玩法，接收注入的执行单元。 |
+| `Simulation/<Domain>/` | 权威状态、查询、命令归并、批处理与发布快照。依赖基础能力和必要的只读契约，不依赖 Gameplay、表现、存储或具体适配器。 |
+| `Gameplay/<Domain>/` | 玩家意图、技能规则、进程与任务等，消费模拟查询、提交命令；不要再写一份模拟状态。 |
+| `Presentation/<Domain>/` | Godot 节点、动画、镜头、音频、UI 与渲染提交。只读快照；不写权威状态或声明原生导入。 |
+| `Adapters/{Godot,Native,Platform}/` | 引擎与平台适配。原生导入放 `Adapters/Native/`；按 03 保护调用寿命。 |
+| `Infrastructure/` | 配置加载、持久化及序列化，实现内层所需端口；不直接占有运行数据。 |
+| `Utils/<Category>/` | 随框架提供的兼容工具，见 06。不要因为放在 Utils 就把 PrefabPool、GodotCache 等引擎能力引入模拟核心。 |
 
-* **If `ECS` (e.g., Arch.ECS / Pure Data-Oriented Design)**:
-  - `Data`: Pure `unmanaged` component `struct` definitions, SoA buffers, and archetype config specs.
-  - `Logic`: Pure C# ECS `ISystem` pipelines + C++ batch kernels (`*StepBatch`) operating over contiguous spans.
-  - `Presentation`: Entity-View sync bridges mapping Entity IDs to pooled `.tscn` instances (`PrefabPoolUtil`) or `MultiMesh` transforms.
-* **If `Hybrid-DOD` (OOP Domain Orchestration + Hot-Path Native DOD Buffers)**:
-  - `Data`: Aggregate config/save models alongside contiguous blittable `unmanaged` simulation arrays (`Pack = 4`) for high-frequency entities (projectiles, crowds, fog-of-war).
-  - `Logic`: High-level C# domain managers coordinating rules while delegating hot-loop array steps to C++ `extern "C"` SIMD batch kernels.
-  - `Presentation`: `.tscn` hero/boss actor views combined with `MultiMeshInstance2D/3D` bulk renderers reading C++ output spans directly.
-* **If `MVP` (Model-View-Presenter)**:
-  - `Data`: `Model` state structs & config repositories.
-  - `Logic`: `Presenter` classes depending on `I*View` contracts (declared in the module interface) and driving `Model` state transitions.
-  - `Presentation`: `.tscn` root `Node`/`Control` scripts implementing `I*View` and forwarding Godot UI/input signals to `Presenter`.
-* **If `MVVM` (Model-View-ViewModel)**:
-  - `Data`: `Model` entities and persistence DTOs.
-  - `Logic`: `ViewModel` observable properties, validation rules, and command handlers.
-  - `Presentation`: `.tscn` `Control`/`Node` scripts binding declaratively to `ViewModel` state changes and commands.
-* **If `DDD` (Domain-Driven Design — Tactical Rich Domain)**:
-  - `Data`: Value Objects, Persistence/Config DTOs, and Repository interfaces (`I*Repository`) + table/save adapters.
-  - `Logic`: Domain Entities/Aggregates, Domain Events, Domain Services, and Application Use-Case Services (orchestrating C++ native solvers where needed).
-  - `Presentation`: Thin `.tscn` scene controllers translating player input into Application Service commands and subscribing to Domain Events.
-* **If `StateChart` (Hierarchical Finite State Machines / HFSM)**:
-  - `Data`: Immutable state transition tables, blackboard data structs, and timing/cooldown configs.
-  - `Logic`: Pure C# hierarchical state nodes, guard evaluators, and transition routers (zero `Godot.Node` inheritance; testable at 10,000 ticks/sec in `dotnet test`).
-  - `Presentation`: `.tscn` `AnimationTree` / VFX / Audio view listeners reacting to `OnStateEntered` / `OnStateExited` events emitted by `Logic`.
+**兼容布局** `architecture.source_layout: layered`（缺省）：`Bootstrap → Presentation → Logic → Data → Utils`。Logic 保留已有规则与原生桥，Data 保留配置、共享 ABI 与存档 DTO；两层都不能继承场景节点。旧布局可逐域增加上表新目录。**系统布局** `source_layout: systems`：新功能优先按所有权聚合，Presentation 也可按职责拆分，无须空门面。原有 Logic、Data 继续执行旧模块约束。不要仅为去掉报错就切换模式。
 
----
+## 2. 公共边界与命名
 
-## 3. Source Directory Taxonomy (`Src/<Language>/<LayerOrType>/<ModuleName>/`)
+- 只有独立所有者、生命周期、替换需求或跨域调用才值得建立公共边界。命名空间为 `<project.root_namespace>.<职责>.<领域>`，例如 `Studio.Game.Simulation.Combat`。目录与命名空间一致；框架工具维持 `GodotFramework.Utils`。内部实现默认 `internal`；Godot 挂载脚本按引擎要求保留同名 `public partial` 类。
+- `Logic/Combat/ICombatModule.cs`，`Data/Combat/ICombatDataModule.cs`（兼容 `ICombatModule.cs`），旧 `Presentation/CombatHud/ICombatHudModule.cs`：各保留一个同名接口入口。`Presentation/Components/` 可放局部视图。旧别名需在模块目录表中显式登记，不能用实现类冒充接口。仅真实拥有资源时才要求 `IDisposable`。
+- 系统目录可以分别公开命令、快照和必要的查询接口；逐项登记可供其他系统使用的文件，不强制将契约塞进 `I*Module.cs`。只读查询不得通过结果暴露可写权威数组。
+- 原生计算用 `Src/Cpp/SpatialSim/spatial_sim_api.h` 或 `Src/Cpp/SpatialSim/include/spatial_sim_api.h`，二选一；实现可放 `src/`，按实际路径配置 CMake。`Utils/`、`ThirdParty/` 与构建中间目录不是业务模块。不要默认给每个 C# 系统创建同名原生库。
+- 更新 `references/module-interface-catalog.md`。Python 只做路径与常见源码模式检查，不能证明完整符号依赖、所有权或线程安全。按需用编译器、程序集边界和行为回归验证。
+
+## 3. 例：同一领域内聚，不做全局搬家
+
 ```text
-Src/
-├── CSharp/
-│   ├── Bootstrap/
-│   │   └── GameBootstrap.cs                  # Composition Root (wires Data -> Logic -> Presentation)
-│   ├── Presentation/
-│   │   └── InventoryHud/
-│   │       ├── IInventoryHudModule.cs        # ONLY public contract file for InventoryHud
-│   │       ├── InventoryPanelView.cs         # View binder for inventory_panel.tscn
-│   │       └── TooltipSubModule/             # Submodule in its own dedicated subfolder
-│   │           └── ItemTooltipView.cs
-│   ├── Logic/
-│   │   └── Combat/
-│   │       ├── ICombatModule.cs              # Unified facade/interfaces for Combat module
-│   │       ├── CombatModuleImpl.cs           # internal implementation
-│   │       ├── DamagePipeline/               # Submodule folder
-│   │       │   └── ArmorMitigationCalc.cs    # internal class
-│   │       └── ProjectileSolver/             # Submodule folder (bridges to C++ SpatialSim)
-│   │           └── SpatialSimNativeBridge.cs # internal [LibraryImport] bridge
-│   ├── Data/
-│   │   └── Combat/
-│   │       ├── ICombatDataModule.cs          # Unified public data contract & shared Pack=4 structs
-│   │       └── WeaponConfigTable.cs          # internal table loader
-│   └── Utils/
-│       └── PrefabPool/
-│           └── IPrefabPoolUtil.cs            # Unified utility contract & static entry points
-└── Cpp/
-    ├── .gdignore                             # Prevents Godot from scanning C++ & CMake artifacts
-    ├── CMakeLists.txt
-    ├── ThirdParty/                           # Vendored C/C++ headers/SDKs
-    ├── Utils/
-    │   └── NativeAbi/
-    │       └── native_abi_guard.hpp          # Shared ABI export macro, status codes & noexcept guard
-    └── SpatialSim/
-        ├── spatial_sim_api.h                 # Unified extern "C" public header for SpatialSim
-        ├── spatial_sim_core.cpp
-        └── BroadphaseGrid/                   # C++ Submodule folder
-            ├── uniform_grid.hpp
-            └── uniform_grid.cpp
+Simulation/Combat/
+  DamageCommand.cs          # 请求，可能拒绝
+  HealthState.cs            # 只由结算阶段提交
+  DamageResolutionSystem.cs # 按 tick 消费并归并
+  HealthSnapshot.cs         # 发布给 HUD；不反向修改 HealthState
+Presentation/CombatHud/
+  HealthBarView.cs          # systems 布局，无需空接口
 ```
 
----
-
-## 4. Single Unified Module Interface Rule (Strict Decoupling)
-1. **One Gatekeeper Per Public Module**: Only promote a feature to a module for an independent owner/lifecycle, a replaceable implementation or a cross-module API. Keep a small behavior private to its parent. `Src/CSharp/Presentation/Components/` is reserved for local views without a top-level module API (not a backdoor for shared services). Other public module directories under `Src/CSharp/{Presentation,Logic,Data}/` and `Src/Cpp/` require one entry file (`templates/IModuleTemplate.cs.tpl` or `templates/module_api.h.tpl`):
-   - C#: `I<ModuleName>Module.cs`
-   - C++: `<module_name>_api.h`
-2. **Encapsulate Concrete Classes**: Mark concrete service implementations inside a C# module as `internal` and wire their creation inside `Src/CSharp/Bootstrap/` (or expose a static `Create(...)` factory on `I<ModuleName>Module`). Godot `partial class` scripts attached directly to `.tscn` nodes remain `public partial` for Godot's source generator, but other modules MUST NEVER reference concrete `Node` classes directly.
-3. **Submodule Aggregation**: Split complex sub-features into child folders (`<Module>/<SubModule>/`) and aggregate public contracts exclusively through the parent `I<ModuleName>Module.cs`.
-4. **Bidirectional Catalog Sync**: Register every module contract in `references/module-interface-catalog.md` (`verify_guardrails.py` enforces `[REG-01]` & `[REG-02]` both ways).
+迁移时先冻结原有输入与快照，按一个写入点及其消费者切换，验证资源路径、存档、回放和导出，再移除旧路径。独立测试宿主和开发工具不放在运行时代码下；新增宿主前检查 MSBuild、Godot 扫描与导出隔离。

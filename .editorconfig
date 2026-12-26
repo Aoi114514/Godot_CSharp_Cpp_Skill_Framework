@@ -28,13 +28,7 @@ dotnet_naming_rule.constants_must_be_upper_snake.symbols = constant_fields_group
 dotnet_naming_rule.constants_must_be_upper_snake.style = upper_snake_case_style
 dotnet_naming_rule.constants_must_be_upper_snake.severity = warning
 
-# 1b. Enum members -> ALL_UPPER_SNAKE_CASE (separate symbol group: enum_member has no `const` modifier in Roslyn)
-dotnet_naming_symbols.enum_members_group.applicable_kinds = enum_member
-dotnet_naming_symbols.enum_members_group.applicable_accessibilities = *
-
-dotnet_naming_rule.enum_members_must_be_upper_snake.symbols = enum_members_group
-dotnet_naming_rule.enum_members_must_be_upper_snake.style = upper_snake_case_style
-dotnet_naming_rule.enum_members_must_be_upper_snake.severity = warning
+# Enum values follow PascalCase by convention; preserve existing serialized names.
 
 # 2a. Types, Methods, Properties, Events -> PascalCase
 dotnet_naming_style.pascal_case_style.capitalization = pascal_case
@@ -55,7 +49,7 @@ dotnet_naming_rule.global_static_fields_must_be_pascal.symbols = global_static_f
 dotnet_naming_rule.global_static_fields_must_be_pascal.style = pascal_case_style
 dotnet_naming_rule.global_static_fields_must_be_pascal.severity = warning
 
-# 3. Private transient / backing fields -> _camelCase
+# 3. Private instance fields -> _camelCase; locals (including i) have no required prefix.
 dotnet_naming_style.underscore_camel_style.capitalization = camel_case
 dotnet_naming_style.underscore_camel_style.required_prefix = _
 
@@ -65,3 +59,19 @@ dotnet_naming_symbols.private_fields.applicable_accessibilities = private
 dotnet_naming_rule.private_fields_must_have_underscore.symbols = private_fields
 dotnet_naming_rule.private_fields_must_have_underscore.style = underscore_camel_style
 dotnet_naming_rule.private_fields_must_have_underscore.severity = warning
+
+# 4. More specific static rule; private constants retain the upper-case convention.
+dotnet_naming_style.static_camel.capitalization = camel_case
+dotnet_naming_style.static_camel.required_prefix = s_
+dotnet_naming_symbols.private_static.applicable_kinds = field
+dotnet_naming_symbols.private_static.applicable_accessibilities = private
+dotnet_naming_symbols.private_static.required_modifiers = static
+dotnet_naming_rule.static_private.symbols = private_static
+dotnet_naming_rule.static_private.style = static_camel
+dotnet_naming_rule.static_private.severity = suggestion
+dotnet_naming_symbols.private_constant.applicable_kinds = field
+dotnet_naming_symbols.private_constant.applicable_accessibilities = private
+dotnet_naming_symbols.private_constant.required_modifiers = const
+dotnet_naming_rule.private_constants.symbols = private_constant
+dotnet_naming_rule.private_constants.style = upper_snake_case_style
+dotnet_naming_rule.private_constants.severity = warning

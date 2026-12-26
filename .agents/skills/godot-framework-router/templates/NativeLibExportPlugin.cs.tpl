@@ -44,46 +44,46 @@ public partial class NativeLibraryExporter : EditorExportPlugin
 
     public override void _ExportBegin(string[] features, bool isDebug, string path, uint flags)
     {
-        string _subdir = "";
-        string _searchExt = "";
+        string subdir = "";
+        string searchExt = "";
 
-        foreach (string _feat in features)
+        foreach (string feature in features)
         {
-            if (_feat == "windows")
+            if (feature == "windows")
             {
-                _subdir = "win_x64";
-                _searchExt = "*.dll";
+                subdir = "win_x64";
+                searchExt = "*.dll";
                 break;
             }
-            if (_feat == "linux")
+            if (feature == "linux")
             {
-                _subdir = "linux_x64";
-                _searchExt = "*.so";
+                subdir = "linux_x64";
+                searchExt = "*.so";
                 break;
             }
-            if (_feat == "macos")
+            if (feature == "macos")
             {
-                _subdir = "macos_universal";
-                _searchExt = "*.dylib";
+                subdir = "macos_universal";
+                searchExt = "*.dylib";
                 break;
             }
         }
 
-        if (string.IsNullOrEmpty(_subdir))
+        if (string.IsNullOrEmpty(subdir))
         {
             return;
         }
 
-        string _absNativeDir = ProjectSettings.GlobalizePath($"res://assets/native/{_subdir}");
-        if (!Directory.Exists(_absNativeDir))
+        string absNativeDir = ProjectSettings.GlobalizePath($"res://assets/native/{subdir}");
+        if (!Directory.Exists(absNativeDir))
         {
             return;
         }
 
-        foreach (string _libFile in Directory.GetFiles(_absNativeDir, _searchExt))
+        foreach (string libFile in Directory.GetFiles(absNativeDir, searchExt))
         {
-            string _resPath = $"res://assets/native/{_subdir}/{Path.GetFileName(_libFile)}";
-            AddSharedObject(_resPath, tags: Array.Empty<string>(), target: "");
+            string resPath = $"res://assets/native/{subdir}/{Path.GetFileName(libFile)}";
+            AddSharedObject(resPath, tags: Array.Empty<string>(), target: "");
         }
     }
 }

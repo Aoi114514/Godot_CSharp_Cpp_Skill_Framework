@@ -1,19 +1,19 @@
 # Subskill 04: Editor-authored scenes and conditional pooling
 
 ## 1. Prefer visible, editable scenes
-Use `.tscn` for authored actors, complex UI, gameplay objects and reusable effects. For a genuinely dynamic leaf (debug widget, generated row) or a necessary procedural host, document the reason on the constructor line, e.g. `var _label = new Label(); // GUARDRAIL_ALLOW_NODE_CTOR: one runtime diagnostic per connected controller`. One constructor per justification. Specify parent and cleanup. Do not bypass the guard to reconstruct an authored scene. Use `Sandbox/` for disposable experiments.
+Use `.tscn` for authored actors, complex UI, gameplay objects and reusable effects. For a genuinely dynamic leaf (debug widget, generated row) or a necessary procedural host, document the reason on the constructor line, e.g. `var label = new Label(); // GUARDRAIL_ALLOW_NODE_CTOR: one runtime diagnostic per connected controller`. One constructor per justification. Specify parent and cleanup. Do not bypass the guard to reconstruct an authored scene. Use `Sandbox/` for disposable experiments.
 
 ### Forbidden Anti-Patterns (Blocked by `verify_guardrails.py`)
 ```csharp
 // ❌ STRICTLY FORBIDDEN: Piecing together functional objects via `new Node*()` in code
-var _enemyRoot = new CharacterBody3D();
-var _mesh = new MeshInstance3D();
-_enemyRoot.AddChild(_mesh);
+var enemyRoot = new CharacterBody3D();
+var mesh = new MeshInstance3D();
+enemyRoot.AddChild(mesh);
 
 // ❌ STRICTLY FORBIDDEN: Building UI layouts dynamically with `new Button()` / `new Label()`
-var _row = new HBoxContainer();
-var _btn = new Button { Text = "Confirm" };
-_row.AddChild(_btn);
+var row = new HBoxContainer();
+var btn = new Button { Text = "Confirm" };
+row.AddChild(btn);
 ```
 
 ### Choose a lifetime
@@ -32,9 +32,9 @@ public partial class EnemyWaveViewSpawner : Node3D
 
     public GruntActorView SpawnGrunt(Vector3 worldPosition)
     {
-        GruntActorView _instance = PrefabPoolUtil.Acquire<GruntActorView>(_gruntPrefab!, this);
-        _instance.GlobalPosition = worldPosition;
-        return _instance;
+        GruntActorView instance = PrefabPoolUtil.Acquire<GruntActorView>(_gruntPrefab!, this);
+        instance.GlobalPosition = worldPosition;
+        return instance;
     }
 }
 ```

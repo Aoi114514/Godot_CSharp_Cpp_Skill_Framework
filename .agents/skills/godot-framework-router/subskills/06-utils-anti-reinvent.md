@@ -1,21 +1,12 @@
-# Subskill 06: Utility Class Extraction & Anti-Reinventing-the-Wheel Protocol
+# 06 · 工具复用、所有权与成本
 
-## 1. Mandatory Pre-Implementation Lookup
-Before writing ANY helper method, data structure, object pool, ring buffer, math interpolation routine, native interop wrapper, or Godot node validation snippet:
-1. **Read `references/utility-registry.md` first**.
-2. Directly reuse or cleanly extend the pre-implemented core utilities in `Src/CSharp/Utils/` and `Src/Cpp/Utils/` instead of creating private duplicates inside business modules.
+1. 先在 `references/utility-registry.md` 按能力查询，再读对应实现和调用方。名称相似不表示可替换：确认单位、线程、输入有效期、错误和容量语义。一次性领域逻辑留在系统内部，只有多个真实消费者共享相同语义，或有必须统一的资源不变量，才提取通用工具。
+2. 保留 `GodotFramework.Utils.<Category>`，不跟随游戏根命名空间改名。C# 每个公开类型放在 `Src/CSharp/Utils/<Category>/<Type>.cs`，接口只描述实际行为，不创建无成员的 `I<Category>Util` 占位符。C++ 通用头放在 `Src/Cpp/Utils/<Category>/<name>.hpp` 或 `.h`。逐文件用反引号登记路径，移动时删除旧条目。`Utils` 不反向引用游戏业务层；依赖活动引擎的缓存与场景池不得被纯模拟调用。
+3. 文档按具体方法说明谁拥有、在哪个线程使用、何时失效、是否分配、异常和容量策略。不要以“用了池”“属于值类型”推断零分配；首调、扩容、装箱、错误路径、托管与引擎原生分配分别测量。测试改动行为和至少一个异常边界。
 
----
+## 常见误用
 
-## 2. Proactive Extraction Criteria
-Keep a single-use domain helper local. Extract to `Src/CSharp/Utils/<Category>/` or `Src/Cpp/Utils/<Category>/` when concrete consumers share the same semantics, or a central invariant (e.g. native ownership) requires one implementation. Do not build speculative abstractions.
-
----
-
-## 3. Structural & Documentation Requirements for Every Utility
-1. **Pure Layer Independence**: `Utils/` MUST NEVER import domain or outer namespaces (`Bootstrap`, `Presentation`, `Logic`, `Data`), strictly enforced by `[LAYER-02]` in `verify_guardrails.py`.
-2. **Unified Entry File & Structured Docs**:
-   - C#: Expose through `I<Category>Util.cs` inside `Src/CSharp/Utils/<Category>/` with `<remarks>Module: ... | Alloc-Free: ... | Thread-Safe: ...</remarks>` and `<example><code>...</code></example>`.
-   - C++: Expose through `<category>.hpp` / `<category>.h` inside `Src/Cpp/Utils/<Category>/` with Doxygen `@file`, `@brief`, and `@note` tags.
-3. **Bidirectional Registry Sync (Verified on Disk)**:
-   - Immediately add the file path and signature summary to `references/utility-registry.md`. `verify_guardrails.py` (`[REG-01]` & `[REG-02]`) checks both that every registered file exists AND that every `Src/*/Utils/` utility is registered!
+- `using var rental = SpanBufferRental<float>.Rent(count);` 租赁是可复制的 `ref struct`，按单一所有者使用。**不要复制、按值传递或重复归还副本**。传下游的是短借用 `Span`，只在当前同步作用域有效；先写后读，不能假定池内数据已初始化。归还含引用元素的数组会清理引用，不等于所有原始字节都归零。
+- `FixedRingBuffer<T>` 不是并发队列；禁止无同步跨线程读写。满时 `TryEnqueue` 拒绝新项，不自动覆盖。按业务明确重试、合并或拒绝，统计峰值和拒绝次数，不静默丢弃关键命令。`Clear` 对含引用结构体有按容量清理成本。
+- `PrefabPoolUtil` 只用于主线程。归还时解绑、复位并脱离场景，不依赖 `_Ready` 再次执行。停止借用者后统一释放 `StringNameCache`；并发字典不保证已借出名称与 `Clear()` 并发安全。`SplitMix64Rng` 每个随机流独占可变状态。
+- `SafeNativeHandle` 为同步原生调用提供寿命保护，不替代线程调度、停止写入和回收栅栏。见 `subskills/03-cpp-pinvoke-safety.md`。

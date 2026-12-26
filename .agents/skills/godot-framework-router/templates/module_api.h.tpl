@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include "NativeAbi/native_abi_guard.hpp"
 
@@ -16,6 +17,9 @@ struct __MODULE_STRUCT_NAME__ {
 #pragma pack(pop)
 
 ASSERT_BLITTABLE_POD_STRUCT(__MODULE_STRUCT_NAME__, 16);
+static_assert(offsetof(__MODULE_STRUCT_NAME__, PosY) == 4);
+static_assert(offsetof(__MODULE_STRUCT_NAME__, EntityId) == 8);
+static_assert(offsetof(__MODULE_STRUCT_NAME__, IsActive) == 12);
 
 struct __MODULE_CONTEXT_TYPE__;
 
@@ -39,5 +43,5 @@ extern "C" {
         __MODULE_CONTEXT_TYPE__* contextPtr,
         __MODULE_STRUCT_NAME__* itemsPtr,
         int32_t itemCount,
-        float deltaTime) noexcept;
+        float deltaSeconds) noexcept;
 }

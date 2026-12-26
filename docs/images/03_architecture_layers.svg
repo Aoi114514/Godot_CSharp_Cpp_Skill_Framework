@@ -10,8 +10,8 @@
   </defs>
 
   <rect x="4" y="4" width="1092" height="512" rx="16" fill="#0F172A" stroke="#334155" stroke-width="2"/>
-  <text x="36" y="40" fill="#F8FAFC" font-size="20" font-weight="800" class="font">Src/ 五级单向分层架构与资源/测试隔离全景图</text>
-  <text x="36" y="64" fill="#94A3B8" font-size="13" class="font">严格自顶向下单向依赖（内层绝对禁止引用外层），跨模块通信仅允许依赖唯一门面文件 I&lt;Module&gt;Module.cs / &lt;module&gt;_api.h</text>
+  <text x="36" y="40" fill="#F8FAFC" font-size="20" font-weight="800" class="font">兼容布局 layered · 传统模块与测试隔离</text>
+  <text x="36" y="64" fill="#94A3B8" font-size="13" class="font">本图为旧布局示例。系统布局可按 Simulation / Gameplay / Adapters 等职责组织，以命令和快照隔离写入。</text>
 
   <!-- Left Column: 5 Unidirectional Code Layers -->
   <!-- Layer 1: Bootstrap -->
@@ -27,7 +27,7 @@
   <text x="56" y="200" fill="#E0F2FE" font-size="15" font-weight="700" class="font">2. Presentation 表现层</text>
   <text x="245" y="200" fill="#38BDF8" font-size="12.5" class="mono">Src/CSharp/Presentation/&lt;Module&gt;/</text>
   <text x="56" y="222" fill="#CBD5E1" font-size="12" class="font">职责：绑定 .tscn 预制体根节点 (Node2D/Node3D/Control)、输入采样、MultiMesh 批量渲染提交</text>
-  <text x="56" y="239" fill="#FCA5A5" font-size="11.5" class="font">严禁：✕ new Node() 动态拼节点   ✕ 脆弱 GetNode("../../")   ✕ 直接写业务公式或越层调用 P/Invoke</text>
+  <text x="56" y="239" fill="#FCA5A5" font-size="11.5" class="font">优先编辑器场景；动态构造须说明理由。避免脆弱路径、写入模拟状态或直接调用原生库。</text>
 
   <line x1="366" y1="246" x2="366" y2="262" stroke="#60A5FA" stroke-width="2" marker-end="url(#downArrow)"/>
 
@@ -55,7 +55,7 @@
   <!-- Layer 5: Utils -->
   <rect x="36" y="454" width="660" height="46" rx="10" fill="#1E293B" stroke="#94A3B8" stroke-width="1.5"/>
   <text x="56" y="482" fill="#F1F5F9" font-size="14.5" font-weight="700" class="font">5. Utils 通用底座层</text>
-  <text x="225" y="482" fill="#94A3B8" font-size="12" class="mono">NativeInterop · MemoryPool · PrefabPool · GodotCache · MathSpatial · Diagnostics · NativeAbi</text>
+  <text x="225" y="482" fill="#94A3B8" font-size="12" class="mono">MemoryPool · MathSpatial · Diagnostics · NativeInterop · …</text>
 
   <!-- Right Column: Assets & Test Isolation -->
   <rect x="722" y="86" width="342" height="236" rx="12" fill="#1E293B" stroke="#38BDF8" stroke-width="1.4"/>
@@ -68,7 +68,7 @@
     <text x="742" y="230">├─ models/    (Blender .glb, -Z forward)</text>
     <text x="742" y="252">├─ svg/       (ThorVG 纯白可染色矢量图标)</text>
     <text x="742" y="274">├─ textures/ &amp; shaders/ &amp; audio/</text>
-    <text x="742" y="296">└─ native/    (win_x64, linux_x64, macos)</text>
+    <text x="742" y="296">└─ native/    (win_x64, linux_x64, macos_universal)</text>
   </g>
 
   <rect x="722" y="338" width="342" height="162" rx="12" fill="#1E293B" stroke="#F59E0B" stroke-width="1.4"/>

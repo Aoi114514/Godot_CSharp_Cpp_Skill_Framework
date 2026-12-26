@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """
-Automated Architecture, Dependency, Interop, Registry & Naming Guardrail Verifier (v2.0)
+Automated Architecture, Dependency, Interop, Registry & Naming Guardrail Verifier (v2.1)
 for Godot 4.7+ (C# .NET 10 LTS + C++20 P/Invoke) Skill Framework (`Src/` Layout).
 
 Checks enforced:
 1.  [GIT-01..06]     Ignore Test/ and Sandbox/ locally; keep Tests/ versionable but hidden from Godot.
-2.  [PROFILE-01..02] `project-profile.yaml` uses `.NET 10` (`net10.0`) and `primary_architecture` is set once business modules exist.
-3.  [ARCH-00..03]    No legacy `Code/` folder; single `I*Module.cs` per module; no cross-module internal submodule namespace imports.
-4.  [LAYER-01..03]   Strict unidirectional layer imports (`Bootstrap -> Presentation -> Logic -> Data -> Utils`), zero `Test` imports in `Src/`, and zero `Node` inheritance in `Logic`/`Data`.
-5.  [PINVOKE-01..02] Zero legacy `[DllImport]` anywhere; `[LibraryImport]` restricted strictly to `Logic/` (and `Utils/NativeInterop/`).
+2.  [PROFILE-01..03] Check target framework, business architecture and optional source layout.
+3.  [ARCH-00..03]    Check legacy module contract names/declarations and internal namespace imports.
+4.  [LAYER-01..04]   Check known layer paths, imports and Node inheritance for both source layouts.
+5.  [PINVOKE-01..02] Reject `[DllImport]`; restrict `[LibraryImport]` to `Logic/` or `Adapters/Native/`.
 6.  [PREFAB-01..02]  Zero runtime `new Node*()` / `new Control()` / `new CSG*3D()` and zero fragile `GetNode("../...")` relative paths in `Src/CSharp/`.
 7.  [PERF-01]        Zero `System.Linq` imports in `Logic/` or `Presentation/` gameplay paths (unless explicitly opted out with `GUARDRAIL_ALLOW_LINQ`).
-8.  [NAME-01..02]    Mandatory `_camelCase` prefix on temporary variables (`for`, `foreach`, `fixed`, `using`) in C# & C++.
+8.  Local naming is left to language tooling; source checks are lexical, not a semantic analyzer.
 9.  [CPP-01..03]     `Src/Cpp/.gdignore` present, single `*_api.h` per C++ module, and zero `godot_cpp/` dependencies.
-10. [ASSET-01..04]   Asset names, forbidden CSG nodes, SVG checks, and local external resource paths.
+10. [ASSET-01..05]   Asset names, forbidden CSG nodes, SVG checks, local resource paths and taxonomy.
 11. [REG-01..02]     Bidirectional sync between disk (`Src/`, `assets/`) and `utility-registry.md`, `module-interface-catalog.md`, & `asset-manifest.md`.
 """
 
@@ -52,28 +52,23 @@ FRAGILE_GETNODE_PATTERN = re.compile(
     r'\bGetNode(?:OrNull)?\s*(?:<[^>]+>)?\s*\(\s*"\.\.'
 )
 
-DOMAIN_SUBMODULE_IMPORT_PATTERN = re.compile(
-    r"^[A-Za-z0-9_]+\.(Presentation|Logic|Data)\.([A-Za-z0-9_]+)\.([A-Za-z0-9_\.]+)$"
-)
-
-CS_TEMP_PATTERNS = [
-    (
-        "for-loop index",
-        re.compile(r"\bfor\s*\(\s*(?:int|uint|long|ulong|nuint|nint|var|size_t)\s+([A-Za-z0-9_]+)\s*="),
-    ),
-    (
-        "foreach iterator",
-        re.compile(r"\bforeach\s*\(\s*(?:[A-Za-z0-9_<>\[\]\?\.,\s]+?)\s+([A-Za-z0-9_]+)\s+in\b"),
-    ),
-    (
-        "fixed pointer pin",
-        re.compile(r"\bfixed\s*\(\s*[A-Za-z0-9_<>\.]+\s*\*\s*([A-Za-z0-9_]+)\s*="),
-    ),
-    (
-        "using transient handle",
-        re.compile(r"\busing\s*\(?\s*(?!static\b)(?:var|[A-Za-z0-9_<>\.\?]+)\s+([A-Za-z0-9_]+)\s*="),
-    ),
-]
+LEGACY_LAYERS = ("Presentation", "Logic", "Data")
+CS_LAYERS = {*LEGACY_LAYERS, "Bootstrap", "Utils", "Foundation", "Runtime", "Simulation",
+             "Gameplay", "Adapters", "Infrastructure"}
+OUTER = {"Bootstrap", "Presentation", "Adapters"}
+CORE_LAYERS = {"Logic", "Data", "Foundation", "Runtime", "Simulation", "Gameplay"}
+FORBIDDEN_IMPORTS = {
+    "Foundation": CS_LAYERS - {"Foundation"},
+    "Utils": CS_LAYERS - {"Utils", "Foundation"},
+    "Data": CS_LAYERS - {"Data", "Utils", "Foundation"},
+    "Runtime": CS_LAYERS - {"Runtime", "Utils", "Foundation"},
+    "Logic": OUTER,
+    "Simulation": OUTER | {"Gameplay", "Infrastructure"},
+    "Gameplay": OUTER | {"Infrastructure"},
+    "Presentation": {"Bootstrap"},
+    "Adapters": {"Bootstrap"},
+    "Infrastructure": {"Bootstrap"},
+}
 
 SOURCE_TOKENS = re.compile(
     r"(?P<comment>/\*.*?\*/|//[^\n]*)"
@@ -85,8 +80,9 @@ ISOLATED_RESOURCE = re.compile(r'res://(?:\./)*(?:Test|Tests|Sandbox)(?=/|"|$)',
 LITERAL_PREFIX = re.compile(r"\.\.|godot_cpp/|" + ISOLATED_RESOURCE.pattern, re.IGNORECASE)
 NODE_CTOR_ALLOW = re.compile(r"//\s*GUARDRAIL_ALLOW_NODE_CTOR:\s*\S")
 
-SNAKE_CASE_NAME = re.compile(r"^[a-z0-9_\.\-]+$")
-USING_NS_PATTERN = re.compile(r"^\s*(?:global\s+)?using\s+(?:[A-Za-z0-9_]+\s*=\s*)?([A-Za-z0-9_\.]+)\s*;")
+SNAKE_CASE_NAME = re.compile(r"[a-z0-9]+(?:_[a-z0-9]+)*")
+USING_NS_PATTERN = re.compile(r"\busing\s+(?P<kind>static\s+|\w+\s*=\s*)?(?:global::)?(?P<ns>\w+(?:\.\w+)*)\s*;")
+INTEROP_PATTERN = re.compile(r"(?:\[|,)\s*(?:global::)?(?:System\.Runtime\.InteropServices\.)?(DllImport|LibraryImport)(?:Attribute)?\b")
 REGISTRY_SRC_PATH = re.compile(r"`(?:res://)?((?:Src|assets)/[^`|]+)`")
 
 
@@ -158,6 +154,55 @@ def check_gitignore_and_test_tracking(repo_root: Path, errors: list[str]) -> Non
             print("WARNING [GIT-04] Git unavailable; skipped sandbox tracking check.")
 
 
+def profile_value(text: str, key: str, default: str = "") -> str:
+    """Read one of the profile's simple, unique scalar keys, without a YAML dependency."""
+    match = re.search(rf"^[ \t]*{key}:[ \t]*([^#\r\n]*)", text, re.MULTILINE)
+    return match.group(1).strip().strip("\"'") if match else default
+
+
+def registry_rows(repo_root: Path, name: str):
+    path = repo_root / ".agents/skills/godot-framework-router/references" / name
+    if path.is_file():
+        for number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+            if line.lstrip().startswith("|") and "*(Template)*" not in line and "*(Example)*" not in line:
+                yield number, line
+
+
+def catalog_entries(repo_root: Path, errors: list[str]) -> set[str]:
+    """Only the contract column of an active, same-module row can authorize an alias."""
+    entries = set()
+    for number, line in registry_rows(repo_root, "module-interface-catalog.md"):
+        cells = line.strip().strip("|").split("|")
+        if len(cells) < 4:
+            continue
+        module = cells[1].strip().strip("`")
+        for match in REGISTRY_SRC_PATH.finditer(cells[3]):
+            rel = match.group(1)
+            parts = rel.split("/")
+            if parts[:2] == ["Src", "CSharp"] and len(parts) >= 5:
+                owner = parts[3]
+            elif parts[:2] == ["Src", "Cpp"] and len(parts) >= 4:
+                owner = parts[2]
+            else:
+                continue
+            if owner != module:
+                errors.append(f"[REG-01] `module-interface-catalog.md:{number}` module `{module}` does not own `{rel}`.")
+            else:
+                entries.add(rel)
+    return entries
+
+
+def declares_interface(path: Path) -> bool:
+    text = SOURCE_TOKENS.sub(" ", path.read_text(encoding="utf-8-sig", errors="ignore"))
+    return bool(re.search(rf"\binterface\s+{re.escape(path.stem)}\b", text))
+
+
+def cpp_api_name(module: str) -> str:
+    # Keep acronym runs together: GPUPhysics -> gpu_physics, SpatialSim -> spatial_sim.
+    words = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", module)
+    return re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", words).lower() + "_api.h"
+
+
 def check_profile_and_modules(repo_root: Path, errors: list[str]) -> tuple[set[str], set[str]]:
     discovered_module_ifaces: set[str] = set()
     discovered_utils: set[str] = set()
@@ -165,59 +210,72 @@ def check_profile_and_modules(repo_root: Path, errors: list[str]) -> tuple[set[s
 
     profile_path = repo_root / "project-profile.yaml"
     profile_text = ""
-    if not profile_path.exists():
+    if not profile_path.is_file():
         errors.append("[PROFILE-01] Missing `project-profile.yaml` at repository root.")
     else:
-        profile_text = profile_path.read_text(encoding="utf-8", errors="ignore")
-        tfm_match = re.search(
-            r'^\s*dotnet_target:\s*"?([^"#\n]+?)"?\s*(?:#.*)?$',
-            profile_text,
-            flags=re.MULTILINE,
-        )
-        tfm_val = tfm_match.group(1).strip() if tfm_match else ""
+        profile_text = profile_path.read_text(encoding="utf-8-sig", errors="ignore")
+        tfm_val = profile_value(profile_text, "dotnet_target")
         if tfm_val != "net10.0":
             errors.append(
                 f"[PROFILE-02] `project-profile.yaml` `dotnet_target` should target latest Godot-supported `.NET 10` (`net10.0`), found `{tfm_val}`."
             )
 
+    registered = catalog_entries(repo_root, errors)
+    layout = profile_value(profile_text, "source_layout", "layered")
+    if layout not in ("layered", "systems"):
+        errors.append(f"[PROFILE-03] `source_layout` must be `layered` or `systems`, found `{layout}`.")
+    systems = layout == "systems"
     cs_root = repo_root / "Src" / "CSharp"
     if cs_root.exists():
-        for layer_name in ("Presentation", "Logic", "Data"):
+        has_business_modules = any(any((cs_root / layer).rglob("*.cs")) for layer in ("Simulation", "Gameplay"))
+        for layer_name in LEGACY_LAYERS:
             layer_dir = cs_root / layer_name
             if not layer_dir.exists():
                 continue
+            if systems and layer_name == "Presentation":
+                has_business_modules |= any(layer_dir.rglob("*.cs"))
+                continue
+            for loose in sorted(layer_dir.glob("*.cs")):
+                errors.append(f"[ARCH-01] `{loose.relative_to(repo_root)}` must be inside a module directory.")
             for mod_dir in sorted(p for p in layer_dir.iterdir() if p.is_dir()):
-                cs_files = list(mod_dir.rglob("*.cs"))
-                if not cs_files:
+                if not any(mod_dir.rglob("*.cs")):
                     continue
-                top_ifaces = [f for f in mod_dir.glob("I*Module.cs") if f.is_file()]
+                expected = [f"I{mod_dir.name}Module.cs"]
+                if layer_name == "Data":
+                    expected.insert(0, f"I{mod_dir.name}DataModule.cs")
+                top_ifaces = []
+                for path in sorted(mod_dir.glob("*.cs")):
+                    rel = path.relative_to(repo_root).as_posix()
+                    if path.name in expected or rel in registered:
+                        if not declares_interface(path):
+                            errors.append(f"[ARCH-01] `{rel}` must declare `interface {path.stem}`.")
+                        top_ifaces.append(rel)
+                    elif re.fullmatch(r"I[A-Z]\w*Module\.cs", path.name) and declares_interface(path):
+                        errors.append(f"[ARCH-02] `{rel}` is not the expected `{expected[0]}` or a registered alias.")
                 if layer_name == "Presentation" and mod_dir.name == "Components" and not top_ifaces:
                     continue
                 has_business_modules = True
                 if len(top_ifaces) == 0:
                     errors.append(
-                        f"[ARCH-01] Module `{mod_dir.relative_to(repo_root)}` has C# code but is missing its unified `I<ModuleName>Module.cs` file."
+                        f"[ARCH-01] Module `{mod_dir.relative_to(repo_root)}` needs `{'` or `'.join(expected)}` or a registered alias."
                     )
                 elif len(top_ifaces) > 1:
-                    names = [f.name for f in top_ifaces]
                     errors.append(
-                        f"[ARCH-02] Module `{mod_dir.relative_to(repo_root)}` has multiple top-level `*Module.cs` interfaces ({names}); consolidate into one."
+                        f"[ARCH-02] Module `{mod_dir.relative_to(repo_root)}` has multiple public entries ({top_ifaces}); consolidate into one."
                     )
                 else:
-                    discovered_module_ifaces.add(top_ifaces[0].relative_to(repo_root).as_posix())
+                    discovered_module_ifaces.add(top_ifaces[0])
 
         cs_utils_dir = cs_root / "Utils"
         if cs_utils_dir.exists():
-            for cat_dir in sorted(p for p in cs_utils_dir.iterdir() if p.is_dir()):
-                for util_iface in sorted(cat_dir.glob("I*Util.cs")):
-                    discovered_utils.add(util_iface.relative_to(repo_root).as_posix())
+            discovered_utils.update(p.relative_to(repo_root).as_posix() for p in cs_utils_dir.rglob("*.cs") if p.is_file())
 
     cpp_root = repo_root / "Src" / "Cpp"
     if cpp_root.exists():
         if not (cpp_root / ".gdignore").exists():
             errors.append("[CPP-03] Missing `Src/Cpp/.gdignore`. Godot MUST ignore C++ sources and CMake build trees.")
 
-        cpp_excluded = {"build", "out", "Utils", "ThirdParty"}
+        cpp_excluded = {"build", "out", "Utils", "ThirdParty", "Foundation"}
         for mod_dir in sorted(
             p for p in cpp_root.iterdir()
             if p.is_dir() and p.name not in cpp_excluded and not p.name.startswith("cmake-build")
@@ -226,13 +284,15 @@ def check_profile_and_modules(repo_root: Path, errors: list[str]) -> tuple[set[s
             if not src_files:
                 continue
             has_business_modules = True
-            api_headers = list(mod_dir.glob("*_api.h"))
-            if len(api_headers) != 1:
+            expected_api = cpp_api_name(mod_dir.name)
+            api_headers = [p.relative_to(repo_root).as_posix() for base in (mod_dir, mod_dir / "include")
+                           for p in base.glob("*.h") if p.is_file() and p.name.endswith("_api.h")]
+            if len(api_headers) != 1 or (Path(api_headers[0]).name != expected_api and api_headers[0] not in registered):
                 errors.append(
-                    f"[CPP-01] C++ module `{mod_dir.relative_to(repo_root)}` must contain exactly one `<module_name>_api.h` public header (found {len(api_headers)})."
+                    f"[CPP-01] `{mod_dir.relative_to(repo_root)}` needs exactly one `{expected_api}` or registered `*_api.h` alias at its root or in `include/` (found {api_headers})."
                 )
             else:
-                discovered_module_ifaces.add(api_headers[0].relative_to(repo_root).as_posix())
+                discovered_module_ifaces.add(api_headers[0])
 
         cpp_utils_dir = cpp_root / "Utils"
         if cpp_utils_dir.exists():
@@ -240,13 +300,8 @@ def check_profile_and_modules(repo_root: Path, errors: list[str]) -> tuple[set[s
                 discovered_utils.add(hdr.relative_to(repo_root).as_posix())
 
     if has_business_modules and profile_text:
-        arch_match = re.search(
-            r'^\s*primary_architecture:\s*"?([^"#\n]+?)"?\s*(?:#.*)?$',
-            profile_text,
-            flags=re.MULTILINE,
-        )
-        arch_val = arch_match.group(1).strip() if arch_match else "UNSET"
-        if arch_val.upper() == "UNSET":
+        arch_val = profile_value(profile_text, "primary_architecture", "UNSET")
+        if not arch_val or arch_val.upper() == "UNSET":
             errors.append(
                 '[PROFILE-01] Business modules exist under `Src/`, but `project-profile.yaml` still has `primary_architecture: "UNSET"`.'
             )
@@ -254,11 +309,18 @@ def check_profile_and_modules(repo_root: Path, errors: list[str]) -> tuple[set[s
     return discovered_module_ifaces, discovered_utils
 
 
-def resolve_owning_module(rel_parts: tuple[str, ...]) -> tuple[str, str]:
-    # Src/CSharp/<Layer>/<Module>/...
-    if len(rel_parts) >= 4 and rel_parts[0] == "Src" and rel_parts[1] == "CSharp":
-        return rel_parts[2], rel_parts[3]
-    return "", ""
+def project_import(namespace: str, root: str) -> list[str]:
+    # Framework utilities retain their own namespace when adopted by another project.
+    for prefix in (root, "GodotFramework"):
+        if prefix and namespace.startswith(prefix + "."):
+            return namespace[len(prefix) + 1:].split(".")
+    # Older profiles may have no namespace. Never mistake e.g. System.Data for project Data.
+    parts = namespace.split(".")
+    if not root and parts[0] not in ("System", "Microsoft", "Godot"):
+        for i in range(1, len(parts)):
+            if parts[i] in CS_LAYERS:
+                return parts[i:]
+    return []
 
 
 def check_csharp_code(repo_root: Path, errors: list[str]) -> None:
@@ -266,10 +328,17 @@ def check_csharp_code(repo_root: Path, errors: list[str]) -> None:
     if not cs_root.exists():
         return
 
+    profile = repo_root / "project-profile.yaml"
+    text = profile.read_text(encoding="utf-8-sig", errors="ignore") if profile.is_file() else ""
+    root = profile_value(text, "root_namespace")
+    systems = profile_value(text, "source_layout") == "systems"
     for cs_file in sorted(cs_root.rglob("*.cs")):
         rel_path = cs_file.relative_to(repo_root)
-        posix_rel = rel_path.as_posix()
-        cur_layer, cur_module = resolve_owning_module(rel_path.parts)
+        dirs = rel_path.parts[2:-1]
+        cur_layer = dirs[0] if dirs else ""
+        cur_module = dirs[1] if len(dirs) > 1 else ""
+        if cur_layer not in CS_LAYERS:
+            errors.append(f"[LAYER-04] `{rel_path}` must be under a known C# layer: {', '.join(sorted(CS_LAYERS))}.")
 
         for line_no, clean_line, comment in source_lines(cs_file, rel_path):
             ctors = list(NODE_CTOR_PATTERN.finditer(clean_line))
@@ -289,28 +358,18 @@ def check_csharp_code(repo_root: Path, errors: list[str]) -> None:
             if ISOLATED_RESOURCE.search(clean_line):
                 errors.append(f"[LAYER-03] `{rel_path}:{line_no}` references a test or sandbox resource.")
 
-            if re.search(r"\[\s*(?:System\.Runtime\.InteropServices\.)?DllImport\b", clean_line):
-                errors.append(
-                    f"[PINVOKE-01] `{rel_path}:{line_no}` uses legacy `[DllImport]`. Use .NET 10 source-generated `[LibraryImport]` instead."
-                )
-
-            if re.search(r"\[\s*(?:System\.Runtime\.InteropServices\.)?LibraryImport\b", clean_line):
-                if any(seg in posix_rel for seg in ("/Presentation/", "/Data/", "/Bootstrap/")):
+            for attr in INTEROP_PATTERN.finditer(clean_line):
+                if attr.group(1) == "DllImport":
                     errors.append(
-                        f"[PINVOKE-02] `{rel_path}:{line_no}` declares `[LibraryImport]` outside `Src/CSharp/Logic/`. Keep P/Invoke strictly in `Logic/`."
+                        f"[PINVOKE-01] `{rel_path}:{line_no}` uses legacy `[DllImport]`. Use .NET 10 source-generated `[LibraryImport]` instead."
+                    )
+                elif cur_layer != "Logic" and dirs[:2] != ("Adapters", "Native"):
+                    errors.append(
+                        f"[PINVOKE-02] `{rel_path}:{line_no}` declares `[LibraryImport]` outside `Logic/` or `Adapters/Native/`."
                     )
 
-            for label, pattern in CS_TEMP_PATTERNS:
-                for match in pattern.finditer(clean_line):
-                    var_name = match.group(1)
-                    if not var_name.startswith("_") or (len(var_name) > 1 and var_name[1].isupper()):
-                        errors.append(
-                            f"[NAME-01] `{rel_path}:{line_no}` temporary {label} `{var_name}` MUST use `_camelCase` (e.g. `_{var_name[0].lower()}{var_name[1:]}`)."
-                        )
-
-            using_match = USING_NS_PATTERN.match(clean_line)
-            if using_match:
-                imported_ns = using_match.group(1)
+            for using_match in USING_NS_PATTERN.finditer(clean_line):
+                imported_ns = using_match.group("ns")
                 if imported_ns == "System.Linq" and cur_layer in ("Presentation", "Logic") and "GUARDRAIL_ALLOW_LINQ" not in comment:
                     errors.append(
                         f"[PERF-01] `{rel_path}:{line_no}` imports `System.Linq` inside `{cur_layer}` layer. Avoid LINQ allocations in gameplay code."
@@ -320,42 +379,31 @@ def check_csharp_code(repo_root: Path, errors: list[str]) -> None:
                     errors.append(
                         f"[LAYER-03] `{rel_path}:{line_no}` in production `Src/` imports test namespace `{imported_ns}`."
                     )
-                if "/Utils/" in posix_rel and any(
-                    seg in imported_ns for seg in (".Bootstrap", ".Presentation", ".Logic", ".Data")
-                ):
+                target = project_import(imported_ns, root)
+                if cur_layer == "Foundation" and imported_ns.split(".", 1)[0] == "Godot":
+                    errors.append(f"[LAYER-02] `{rel_path}:{line_no}` imports `{imported_ns}`; keep `Foundation` engine-independent.")
+                if not target:
+                    continue
+                target_layer = target[0]
+                engine_utility = (target_layer == "Utils" and len(target) > 1 and target[1] in ("PrefabPool", "GodotCache"))
+                if target_layer in FORBIDDEN_IMPORTS.get(cur_layer, ()) or (cur_layer in CORE_LAYERS and engine_utility):
                     errors.append(
-                        f"[LAYER-02] `{rel_path}:{line_no}` in `Utils` imports domain/outer namespace `{imported_ns}`."
-                    )
-                elif "/Data/" in posix_rel and any(
-                    seg in imported_ns for seg in (".Bootstrap", ".Presentation", ".Logic")
-                ):
-                    errors.append(
-                        f"[LAYER-02] `{rel_path}:{line_no}` in `Data` layer imports outer layer `{imported_ns}` (violates Bootstrap -> Presentation -> Logic -> Data)."
-                    )
-                elif "/Logic/" in posix_rel and any(
-                    seg in imported_ns for seg in (".Bootstrap", ".Presentation")
-                ):
-                    errors.append(
-                        f"[LAYER-02] `{rel_path}:{line_no}` in `Logic` layer imports outer layer `{imported_ns}`."
-                    )
-                elif "/Presentation/" in posix_rel and ".Bootstrap" in imported_ns:
-                    errors.append(
-                        f"[LAYER-02] `{rel_path}:{line_no}` in `Presentation` layer imports `Bootstrap` namespace `{imported_ns}`."
+                        f"[LAYER-02] `{rel_path}:{line_no}` in `{cur_layer}` imports disallowed namespace `{imported_ns}`."
                     )
 
-                submod_match = DOMAIN_SUBMODULE_IMPORT_PATTERN.match(imported_ns)
-                if submod_match and cur_layer != "Bootstrap":
-                    target_layer, target_mod, target_sub = submod_match.groups()
-                    if (target_layer, target_mod) != (cur_layer, cur_module):
-                        errors.append(
-                            f"[ARCH-03] `{rel_path}:{line_no}` imports internal submodule namespace `{imported_ns}` (`{target_sub}`) of another module. Depend only on `I{target_mod}Module` in `{target_layer}.{target_mod}`!"
-                        )
-
-            if "/Logic/" in posix_rel or "/Data/" in posix_rel:
-                if NODE_INHERIT_PATTERN.search(clean_line):
+                # A type alias/static import may have one extra segment naming the public type.
+                is_type = using_match.group("kind") and len(target) == 3 and target[-1] != "Internal"
+                if (target_layer in LEGACY_LAYERS and not (systems and target_layer == "Presentation")
+                        and len(target) >= 3 and not is_type and cur_layer != "Bootstrap"
+                        and (target_layer, target[1]) != (cur_layer, cur_module)):
                     errors.append(
-                        f"[LAYER-01] `{rel_path}:{line_no}` in Logic/Data layer inherits from a Godot SceneTree `Node`. Keep `Node` classes strictly in `Presentation/` (or `Bootstrap/`)."
+                        f"[ARCH-03] `{rel_path}:{line_no}` imports internal namespace `{imported_ns}` of another module. Use the public contracts of `{target_layer}.{target[1]}`."
                     )
+
+            if cur_layer in CORE_LAYERS and NODE_INHERIT_PATTERN.search(clean_line):
+                errors.append(
+                    f"[LAYER-01] `{rel_path}:{line_no}` in `{cur_layer}` inherits from a Godot SceneTree `Node`. Use a presentation or engine adapter."
+                )
 
 
 def check_cpp_code(repo_root: Path, errors: list[str]) -> None:
@@ -376,19 +424,12 @@ def check_cpp_code(repo_root: Path, errors: list[str]) -> None:
                     f'[CPP-02] `{rel_path}:{line_no}` includes `godot_cpp/`. Scheme 2 requires pure standard C++ via `extern "C"` P/Invoke.'
                 )
 
-            for_match = re.search(
-                r"\bfor\s*\(\s*(?:const\s+)?(?:int|size_t|uint32_t|int32_t|uint64_t|int64_t|auto)\s*[&\*]?\s*([A-Za-z0-9_]+)\s*(?:=|:)",
-                clean_line,
-            )
-            if for_match:
-                var_name = for_match.group(1)
-                if not var_name.startswith("_") or (len(var_name) > 1 and var_name[1].isupper()):
-                    errors.append(
-                        f"[NAME-02] `{rel_path}:{line_no}` C++ loop temporary variable `{var_name}` MUST use `_camelCase` (`_{var_name[0].lower()}{var_name[1:]}`)."
-                    )
-
 
 BOOT_SCENE = "assets/scenes/boot/app_bootstrap.tscn"
+ASSET_TYPES = {"scenes", "configs", "materials", "fonts", "models", "textures", "svg", "shaders",
+               "audio", "native", "animations"}
+PACKAGE_TYPES = {"third_party", "external"}
+NATIVE_LIBRARY = re.compile(r".+\.(?:dll|dylib|so(?:\.\d+)*)", re.IGNORECASE)
 GODOT_TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|[;#][^\n]*')
 EXT_PATH = re.compile(r'^\s*\[ext_resource\b[^\]]*?\bpath\s*=\s*"res://([^"]*)"', re.MULTILINE)
 
@@ -397,7 +438,7 @@ def check_resource(repo_root: Path, path: Path, errors: list[str]) -> None:
     rel = path.relative_to(repo_root)
     text = path.read_text(encoding="utf-8-sig", errors="ignore")
     text = GODOT_TOKEN.sub(lambda m: m.group() if m.group().startswith('"') else "", text)
-    if path.suffix == ".tscn" and re.search(r'^\s*\[node\b[^\]]*?\btype\s*=\s*"CSG\w*3D"', text, re.MULTILINE):
+    if path.suffix.lower() == ".tscn" and re.search(r'^\s*\[node\b[^\]]*?\btype\s*=\s*"CSG\w*3D"', text, re.MULTILINE):
         errors.append(f"[ASSET-02] `{rel}` contains forbidden `CSG*3D` nodes. Export complex meshes as `.glb`!")
     if ISOLATED_RESOURCE.search(text):
         errors.append(f"[LAYER-03] `{rel}` references a Test/, Tests/ or Sandbox/ resource.")
@@ -415,22 +456,33 @@ def check_assets_taxonomy_and_formats(repo_root: Path, errors: list[str]) -> set
     assets_root = repo_root / "assets"
 
     for path in sorted(assets_root.rglob("*")):
-        if path.name in (".gdkeep", ".gitkeep", ".gdignore"):
-            continue
-        if not SNAKE_CASE_NAME.match(path.name):
-            errors.append(
-                f"[ASSET-01] `{path.relative_to(repo_root)}` violates lowercase `snake_case` asset naming (`{path.name}`)."
-            )
-
-        if not path.is_file() or path.suffix in (".uid", ".import"):
+        if path.name in (".gdkeep", ".gitkeep", ".gdignore") or path.name.endswith((".uid", ".import")):
             continue
         rel = path.relative_to(repo_root)
-        if path.suffix in (".tscn", ".glb", ".svg") or rel.parts[1] in ("configs", "textures"):
+        category = rel.parts[1]
+        file = path.is_file()
+        package = category in PACKAGE_TYPES
+        if len(rel.parts) == 2 and category not in ASSET_TYPES and not package:
+            errors.append(f"[ASSET-05] `{rel}` is not a known asset category; use `assets/<type>/<purpose>/<file>`.")
+        elif file and len(rel.parts) < 4:
+            errors.append(f"[ASSET-05] `{rel}` needs a purpose directory under `assets/<type>/`.")
+        library = category == "native" and file and NATIVE_LIBRARY.fullmatch(path.name)
+        name = path.stem if file else path.name
+        if not package and not library and (not SNAKE_CASE_NAME.fullmatch(name) or
+                                            (file and path.suffix and not re.fullmatch(r"\.[a-z0-9]+", path.suffix))):
+            errors.append(
+                f"[ASSET-01] `{rel}` violates lowercase `snake_case` asset naming (`{path.name}`)."
+            )
+
+        if not file:
+            continue
+        suffix = path.suffix.lower()
+        if suffix in (".tscn", ".glb", ".svg") or category in ("configs", "textures"):
             if rel.as_posix() != BOOT_SCENE:
                 required.add(rel.as_posix())
-        if path.suffix in (".tscn", ".tres"):
+        if suffix in (".tscn", ".tres"):
             check_resource(repo_root, path, errors)
-        elif path.suffix == ".svg":
+        elif suffix == ".svg":
             svg_text = re.sub(r"<!--.*?-->", "", path.read_text(encoding="utf-8", errors="ignore"), flags=re.DOTALL)
             if "viewBox=" not in svg_text or "xmlns=" not in svg_text:
                 errors.append(f"[ASSET-03] `{rel}` MUST declare explicit `xmlns` and `viewBox` attributes for Godot ThorVG.")
@@ -447,22 +499,14 @@ def check_registries_sync(
     errors: list[str],
     required_assets: set[str] | None = None,
 ) -> None:
-    refs_dir = repo_root / ".agents" / "skills" / "godot-framework-router" / "references"
     if required_assets is None:
         required_assets = check_assets_taxonomy_and_formats(repo_root, errors)
 
     registered_paths_by_file: dict[str, set[str]] = {}
 
     for reg_name in ("utility-registry.md", "module-interface-catalog.md", "asset-manifest.md"):
-        reg_file = refs_dir / reg_name
         registered_paths_by_file[reg_name] = set()
-        if not reg_file.exists():
-            continue
-        for line_no, line in enumerate(reg_file.read_text(encoding="utf-8", errors="ignore").splitlines(), start=1):
-            if not line.lstrip().startswith("|"):
-                continue
-            if "*(Template)*" in line or "*(Example)*" in line:
-                continue
+        for line_no, line in registry_rows(repo_root, reg_name):
             for match in REGISTRY_SRC_PATH.finditer(line):
                 rel_target = match.group(1)
                 if "..." in rel_target:
@@ -514,7 +558,7 @@ def main() -> int:
             print(f"  - {err}")
         return 1
 
-    print("GUARDRAIL CHECK PASSED (v2.0): 0 violations found across Git, .NET 10 Profile, Src Layers, Modules, P/Invoke, Naming, Prefabs, Assets & Registries.")
+    print("GUARDRAIL CHECK PASSED (v2.1): 0 violations found across Git, .NET 10 Profile, Src Layers, Modules, P/Invoke, Naming, Prefabs, Assets & Registries.")
     return 0
 
 

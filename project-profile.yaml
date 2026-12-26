@@ -5,7 +5,7 @@
 project:
   project_name: "UNSET" # Display & project.godot title (set via init_project.py or manually)
   assembly_name: "GodotFramework" # Root .csproj / .sln assembly name
-  root_namespace: "GodotFramework" # Shared C# root namespace across Src/CSharp/
+  root_namespace: "GodotFramework" # Game namespace; bundled tools keep GodotFramework.Utils
   bootstrap_scene: "res://assets/scenes/boot/app_bootstrap.tscn"
 
 engine:
@@ -20,7 +20,7 @@ architecture:
   primary_architecture: "UNSET"
   domains: {} # e.g. {player: StateChart, ui: MVP}; existing boundaries win over defaults
   native_backend: profiling_driven
-  enforce_three_layer_separation: true # Bootstrap -> Presentation -> Logic -> Data (strictly unidirectional)
+  source_layout: layered # layered (compatible) | systems (group new features by state owner); see subskill 01
 
 procedural_generation_whitelist:
   # Declare hosts/owners before introducing a procedural pipeline. See subskills 04 and 11.
@@ -45,6 +45,8 @@ performance:
   target_fps: null
   frame_p95_ms: null
   hot_path_alloc_bytes_per_tick: null
+  upload_bytes_per_frame: null
+  queue_age_ticks: null
 
 verification:
   scene_smoke_for_runtime_changes: true

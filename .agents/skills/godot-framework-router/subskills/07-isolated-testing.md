@@ -19,6 +19,7 @@ python3 -m unittest discover -s Tests/Framework -v
 ```
 
 - Default `--suite all` runs **both** suites. `--asan` is opt-in for GCC/Clang with ASan and UBSan runtimes. A plain run is not sanitizer evidence.
+- The runner discovers a sole `Tests/CSharpTests/*.csproj`. With multiple test projects use `--test-project MyGame.Tests.csproj` per suite. If a custom assembly needs internals, align `InternalsVisibleTo` with its effective assembly name. `--project` selects the separate game project.
 - With no root `.csproj`, xUnit links the shipped memory-pool source directly. This verifies the utility, **not** a game build. With one root `.csproj`, the test project references that assembly automatically. With multiple root projects pass `--project "My Game.csproj"`; never select the first glob match silently. For a runtime compatibility check on a .NET 11-only host, `DOTNET_ROLL_FORWARD=Major` may be set for the command. Record the actual runtime; this does not replace a .NET 10 run.
 - The runner prints executed, passed and failed counts from fresh TRX and CTest JUnit reports under `Tests/TestResults/`. Missing reports, process failures and zero executed cases (including all skipped) fail the run. Report exact commands, counts, failures and untested paths. Add regression cases for changed behavior; passing utility tests alone says nothing about scene loading, visuals or gameplay.
 

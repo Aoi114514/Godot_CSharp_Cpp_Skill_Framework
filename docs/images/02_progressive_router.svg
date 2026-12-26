@@ -55,7 +55,7 @@
 
   <rect x="302" y="326" width="204" height="68" rx="8" fill="#1E1B4B" stroke="#6366F1" stroke-width="1.2"/>
   <text x="404" y="350" text-anchor="middle" fill="#E0E7FF" font-size="12.5" font-weight="700" class="mono">module-interface-catalog.md</text>
-  <text x="404" y="371" text-anchor="middle" fill="#A5B4FC" font-size="11.5" class="font">跨模块调用仅走单一门面接口</text>
+  <text x="404" y="371" text-anchor="middle" fill="#A5B4FC" font-size="11.5" class="font">跨模块仅使用公开契约</text>
 
   <!-- Arrow Stage 1 -> Stage 2 -->
   <line x1="522" y1="254" x2="558" y2="254" stroke="#38BDF8" stroke-width="2.2" marker-end="url(#arrowBlue)"/>
@@ -87,7 +87,7 @@
     <rect x="578" y="344" width="224" height="27" rx="5" fill="#064E3B"/>
     <text x="588" y="362" fill="#A7F3D0">06-utils / 07-isolated-testing</text>
   </g>
-  <text x="690" y="394" text-anchor="middle" fill="#94A3B8" font-size="11.5" class="font">08–11 工作流 / 玩法 / 运行时 / 渲染</text>
+  <text x="690" y="394" text-anchor="middle" fill="#94A3B8" font-size="11.5" class="font">08–12 工作流 / 玩法 / 引擎 / 渲染 / 系统</text>
 
   <!-- Arrow Stage 2 -> Stage 3 -->
   <line x1="818" y1="254" x2="854" y2="254" stroke="#34D399" stroke-width="2.2" marker-end="url(#arrowGreen)"/>

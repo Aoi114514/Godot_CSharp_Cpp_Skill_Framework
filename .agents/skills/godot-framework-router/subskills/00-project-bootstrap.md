@@ -11,7 +11,7 @@
 │   │   ├── Presentation/            # Godot Node/Control view binders (.tscn) & MultiMesh visual bridges
 │   │   ├── Logic/                   # Pure C# gameplay rules (Modular or domain-specific) & P/Invoke
 │   │   ├── Data/                    # Blittable POD structs (Pack=4), immutable config DTOs, save snapshots
-│   │   └── Utils/                   # Pre-implemented zero-GC engine & native interop infrastructure
+│   │   └── Utils/                   # Bundled utilities; allocation and thread contracts vary by type
 │   └── Cpp/
 │       ├── .gdignore                # Blocks Godot Editor from importing C++ sources & CMake build trees
 │       ├── CMakeLists.txt           # C++20 build routing shared libs into assets/native/<platform>/
@@ -25,6 +25,8 @@
 
 ---
 
+This is the compatible layout. `architecture.source_layout: systems` allows role-based organization (guide 01); create only needed directories. Keep existing ownership boundaries on adoption.
+
 ## 2. Two Supported Day-0 Initialization Workflows
 
 For a review or initial inventory use **static inspection**, not initialization. This does not invoke MSBuild or require `primary_architecture` to be set:
@@ -37,7 +39,7 @@ python3 .agents/skills/godot-framework-router/scripts/init_project.py --status
 When creating a game in a checkout with no root `project.godot` or `*.csproj`, use the requested project name. `--arch` is optional: keep the profile's chosen architecture, otherwise default to `Modular`. Accept custom names and preserve existing domain boundaries. `--init-git` is optional, only for an intended new repository.
 ```bash
 python3 .agents/skills/godot-framework-router/scripts/init_project.py \
-  --name "StarfrontTactics"
+  --name "StarfrontTactics" --root-namespace Studio.Starfront
 ```
 This deterministically generates:
 1. `project.godot` (`config_version=5`, `dotnet/project/assembly_name`, `run/main_scene="res://assets/scenes/boot/app_bootstrap.tscn"`).
@@ -45,6 +47,8 @@ This deterministically generates:
 3. `Src/CSharp/Bootstrap/GameBootstrap.cs` + `assets/scenes/boot/app_bootstrap.tscn`.
 4. `addons/native_export_helper/{plugin.cfg,NativeLibExportPlugin.cs}`; the **new** `project.godot` enables the plugin.
 5. `git init -b main` + `git lfs install --local` (when `--init-git` is passed).
+
+The game `RootNamespace` comes from `--root-namespace` or `project.root_namespace`. Bundled utilities retain `GodotFramework.Utils`. For trusted adoption the evaluated `RootNamespace` must agree across all three configurations and with any explicit expectation; adoption records it without renaming existing source.
 
 ### Workflow B: Adopting an Existing Godot Editor Project
 1. Inspect the existing worktree and merge framework files deliberately, **never overwrite** the game's build configuration. Verify `Directory.Build.props` defaults and test exclusions: project properties and later imports can override them. Copying the file does **not** convert the project to .NET 10.
@@ -63,6 +67,6 @@ This deterministically generates:
 ---
 
 ## 3. Composition Root Lifecycle (`Src/CSharp/Bootstrap/`)
-- **Why `Bootstrap/` Exists**: Because concrete `Logic` and `Data` implementations are `internal` and `Logic` never inherits `Godot.Node`, `Src/CSharp/Bootstrap/GameBootstrap.cs` acts as the **single Composition Root**.
-- **Initialization Order (`_Ready`)**: `Data` config/repositories ──▶ `Logic` systems & C++ bridges ──▶ `Presentation` scene coordinators.
+- **Composition root**: wire dependencies in `Src/CSharp/Bootstrap/GameBootstrap.cs`; do not register stateless operations as owned resources.
+- **Initialization Order (`_Ready`)**: construct providers before consumers; e.g. configuration → simulation → views. Stop producers and drain in-flight tasks before destruction.
 - **Shutdown Order (`_ExitTree` / `NotificationWMCloseRequest`)**: Reverse-order `Dispose()` on all registered `IDisposable` modules (deterministically freeing C++ `SafeNativeHandle` contexts) followed by `PrefabPoolUtil.ClearAll()`.

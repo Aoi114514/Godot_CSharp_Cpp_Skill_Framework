@@ -28,7 +28,18 @@ public sealed class MemoryPoolTests
     [InlineData(17)]
     public void RentalExposesOnlyRequestedLength(int length)
     {
-        using var _rental = SpanBufferRental<int>.Rent(length);
-        Assert.Equal(length, _rental.Span.Length);
+        using var rental = SpanBufferRental<int>.Rent(length);
+        Assert.Equal(length, rental.Span.Length);
+    }
+
+    [Fact]
+    public void DisposedRentalHasNoVisibleBuffer()
+    {
+        var rental = SpanBufferRental<string>.Rent(3);
+        rental.Span.Fill("borrowed");
+        rental.Dispose();
+        Assert.True(rental.Span.IsEmpty);
+        Assert.Equal(0, rental.Length);
+        rental.Dispose(); // Re-disposing this instance must not return the array twice.
     }
 }

@@ -29,6 +29,7 @@ class BootstrapTests(unittest.TestCase):
         self.profile = self.root / "project-profile.yaml"
         self.profile.write_text(
             'project:\n  project_name: "UNSET" # title\n  assembly_name: "GodotFramework"\n'
+            '  root_namespace: "Studio.Game" # game code only\n'
             'engine:\n  godot_version: "4.7.1"\n  dotnet_target: "net10.0"\n'
             'architecture:\n  primary_architecture: "UNSET"\n', encoding="utf-8")
         (self.root / "NuGet.Config").write_text(
@@ -55,11 +56,12 @@ class BootstrapTests(unittest.TestCase):
         return {p.relative_to(self.root): p.read_bytes() if p.is_file() else None for p in self.root.rglob("*")}
 
     def test_status_is_static_by_default_and_adoption_needs_trust(self):
-        self.game("<TargetFramework>net8.0</TargetFramework><AssemblyName>Original</AssemblyName>")
+        self.game("<TargetFramework>net8.0</TargetFramework><AssemblyName>Original</AssemblyName>"
+                  "<RootNamespace>Studio.Original</RootNamespace>")
         before = self.snapshot()
         status = self.invoke("--status", no_dotnet=True)
         for item in ("dotnet_target=net10.0", "[DECLARED] TargetFramework=net8.0",
-                     "[DECLARED] AssemblyName=Original", "[UNVERIFIED]"):
+                     "[DECLARED] AssemblyName=Original", "[DECLARED] RootNamespace=Studio.Original", "[UNVERIFIED]"):
             self.assertIn(item, status)
         self.assertNotIn("[MSBUILD", status)
         self.assertIn("requires --trust-msbuild", self.invoke("--name", "New", success=False, no_dotnet=True))
@@ -84,9 +86,43 @@ class BootstrapTests(unittest.TestCase):
         self.assertIn('primary_architecture: "Modular"', profile)
         self.assertIn(r'project_name: "Game #1: \"Demo\"" # title', profile)
         self.assertIn(f'Godot.NET.Sdk/{GODOT_SDK}', (self.root / "Game.Main.csproj").read_text(encoding="utf-8"))
+        self.assert_namespace("Game.Main.csproj", "Studio.Game")
         status = self.invoke("--status")
         self.assertIn("run/main_scene=res://assets/scenes/boot/app_bootstrap.tscn", status)
         self.assertIn("native_export_helper enabled", status)
+
+    def assert_namespace(self, project, namespace):
+        self.assertIn(f'root_namespace: "{namespace}" # game code only', self.profile.read_text(encoding="utf-8"))
+        if project:
+            self.assertIn(f"<RootNamespace>{namespace}</RootNamespace>",
+                          (self.root / project).read_text(encoding="utf-8"))
+        source = (self.root / "Src/CSharp/Bootstrap/GameBootstrap.cs").read_text(encoding="utf-8")
+        self.assertIn(f"namespace {namespace}.Bootstrap;", source)
+        self.assertIn("using GodotFramework.Utils.PrefabPool;", source)
+        self.assertNotIn("__ROOT_NAMESPACE__", source)
+
+    def test_namespace_override_does_not_rename_assembly_or_utils(self):
+        self.invoke("--name", "Demo", "--root-namespace", "Studio.Game2.Core")
+        self.assert_namespace("GodotFramework.csproj", "Studio.Game2.Core")
+
+    def test_legacy_profile_without_namespace_keeps_framework_default(self):
+        profile = self.profile.read_text(encoding="utf-8").replace('  root_namespace: "Studio.Game" # game code only\n', '')
+        self.profile.write_text(profile, encoding="utf-8")
+        before = self.snapshot()
+        self.assertIn("root_namespace=GodotFramework", self.invoke("--status"))
+        self.assertEqual(before, self.snapshot())
+        self.invoke("--name", "Demo", "--assembly", "Different")
+        self.assertIn('  assembly_name: "Different"\n  root_namespace: "GodotFramework"\nengine:',
+                      self.profile.read_text(encoding="utf-8"))
+        self.assertIn("<RootNamespace>GodotFramework</RootNamespace>",
+                      (self.root / "Different.csproj").read_text(encoding="utf-8"))
+
+    def test_invalid_namespaces_never_reach_generated_source(self):
+        before = self.snapshot()
+        for namespace in ("", "3D.Game", "Studio..Game", "Studio.class", "Game-Name", "Game;", "<Game>", "Studio·Game"):
+            with self.subTest(namespace=namespace):
+                self.assertIn("RootNamespace", self.invoke("--name", "Demo", "--root-namespace", namespace, success=False))
+                self.assertEqual(before, self.snapshot())
 
     def test_existing_project_settings_and_custom_architecture(self):
         godot = self.root / "project.godot"
@@ -116,7 +152,8 @@ class BootstrapTests(unittest.TestCase):
         original = project.read_bytes()
         (self.root / "Directory.Build.targets").write_text(
             "<Project><PropertyGroup><TargetFramework>net10.0</TargetFramework>"
-            "<AssemblyName>Effective</AssemblyName></PropertyGroup></Project>", encoding="utf-8")
+            "<AssemblyName>Effective</AssemblyName><RootNamespace>Imported.Game</RootNamespace>"
+            "</PropertyGroup></Project>", encoding="utf-8")
         (self.root / "Aux.csproj").write_text('<Project Sdk="Microsoft.NET.Sdk"/>', encoding="utf-8")
         params = ("--trust-msbuild", "--csproj", project.name)
         before = self.snapshot()
@@ -125,8 +162,12 @@ class BootstrapTests(unittest.TestCase):
         self.assertIn("[DECLARED] AssemblyName=Declared", status)
         self.assertIn("[MSBUILD ExportRelease] TargetFramework=net10.0", status)
         self.assertIn("AssemblyName=Effective", status)
+        self.assertIn("RootNamespace=Imported.Game", status)
+        self.assertIn("--root-namespace conflicts", self.invoke("--name", "Demo", *params,
+                                                              "--root-namespace", "Other", success=False))
         self.assertEqual(before, self.snapshot())
         self.invoke("--name", "Demo", "--arch", "StateChart", *params)
+        self.assert_namespace(None, "Imported.Game")
         self.assertEqual(project.read_bytes(), original)
         self.assertIn('"Game.csproj"', (self.root / "Game.sln").read_text(encoding="utf-8"))
         self.assertIn('project/assembly_name="Effective"', (self.root / "project.godot").read_text(encoding="utf-8"))
@@ -134,7 +175,7 @@ class BootstrapTests(unittest.TestCase):
         self.assertIn('assembly_name: "Effective"', self.profile.read_text(encoding="utf-8"))
         (self.root / "Game.sln").write_text("preserve", encoding="utf-8")
         before = self.snapshot()
-        self.invoke("--name", "Demo", *params)
+        self.invoke("--name", "Demo", *params, "--root-namespace", "Imported.Game")
         self.assertEqual(before, self.snapshot())
 
     @unittest.skipUnless(HAS_SDK, "requires dotnet with cached Godot.NET.Sdk/4.7.2")
@@ -165,6 +206,8 @@ class BootstrapTests(unittest.TestCase):
             ("<TargetFramework>net8.0</TargetFramework>", "TargetFramework=net8.0"),
             ("<TargetFrameworks>net10.0;net8.0</TargetFrameworks>", "single TargetFramework"),
             ('''<AssemblyName Condition="'$(Configuration)' == 'ExportRelease'">Different</AssemblyName>''',
+             "differs from Debug"),
+            ('''<RootNamespace Condition="'$(Configuration)' == 'ExportDebug'">Other.Game</RootNamespace>''',
              "differs from Debug"),
         ):
             with self.subTest(props=props):

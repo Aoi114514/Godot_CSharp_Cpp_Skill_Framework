@@ -42,10 +42,27 @@ def run_suite(name: str, command: list[str], report: Path) -> bool:
     return result.returncode == 0 and failed == 0 and executed == passed
 
 
-def run_csharp(reports: Path, project: str | None) -> bool:
-    test_project = ROOT / "Tests/CSharpTests/GodotFramework.Tests.csproj"
+def select_test_project(requested: str | None) -> Path:
+    directory = ROOT / "Tests/CSharpTests"
+    candidates = sorted(p for p in directory.glob("*.csproj") if p.is_file() and p.resolve().parent == directory)
+    if requested is not None:
+        # Accept a filename or a path relative to the repository, not a game project.
+        selected = (directory if Path(requested).name == requested else ROOT) / requested
+        if selected not in candidates:
+            raise ValueError("--test-project must select an existing Tests/CSharpTests/*.csproj")
+        return selected
+    if not candidates:
+        raise ValueError("no test project found in Tests/CSharpTests/*.csproj")
+    if len(candidates) > 1:
+        names = ", ".join(p.name for p in candidates)
+        raise ValueError(f"multiple test projects ({names}); select --test-project FILE")
+    return candidates[0]
+
+
+def run_csharp(reports: Path, project: str | None, test_project: str | None = None) -> bool:
+    selected_test = select_test_project(test_project)
     report = reports / "csharp.trx"
-    command = ["dotnet", "test", str(test_project), "--logger", f"trx;LogFileName={report.name}",
+    command = ["dotnet", "test", str(selected_test), "--logger", f"trx;LogFileName={report.name}",
                "--results-directory", str(reports)]
     projects = sorted(ROOT.glob("*.csproj"))
     if project:
@@ -56,7 +73,8 @@ def run_csharp(reports: Path, project: str | None) -> bool:
     elif len(projects) > 1:
         raise ValueError("multiple root projects; select --project Game.csproj")
     elif not projects:
-        print("[csharp] No root project yet; testing linked utility source only.", flush=True)
+        print("[csharp] No root game project; check what the test project references.", flush=True)
+    print(f"[csharp] Test project: {selected_test.relative_to(ROOT)}", flush=True)
     return run_suite("csharp", command, report)
 
 
@@ -84,6 +102,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", choices=("all", "csharp", "cpp"), default="all")
     parser.add_argument("--project", help="Root game .csproj when more than one exists")
+    parser.add_argument("--test-project", help="Select a test .csproj directly under Tests/CSharpTests/")
     parser.add_argument("--asan", action="store_true", help="Enable ASan + UBSan for C++ (GCC/Clang)")
     args = parser.parse_args()
     results = ROOT / "Tests/TestResults"
@@ -95,7 +114,10 @@ def main() -> int:
     for name in ("csharp", "cpp"):
         if args.suite in (name, "all"):
             try:
-                passed = run_csharp(reports, args.project) if name == "csharp" else run_cpp(reports, args.asan)
+                if name == "csharp":
+                    passed = run_csharp(reports, args.project, args.test_project)
+                else:
+                    passed = run_cpp(reports, args.asan)
                 if not passed:
                     ok = False
             except (OSError, subprocess.CalledProcessError, ET.ParseError, ValueError, KeyError) as exc:

@@ -7,6 +7,7 @@ All non-code resources MUST be organized strictly by **`assets/<asset_type>/<usa
 assets/
 ├── scenes/          # boot/, prefabs_actors/, prefabs_ui/, prefabs_env/, prefabs_vfx/, levels_assembled/
 ├── configs/         # gameplay_tables/, balance_profiles/ (immutable JSON/Luban/binary/.tres tables)
+├── animations/      # characters/, props/
 ├── materials/       # shared_pbr/, shared_ui/ (reusable ShaderMaterial / StandardMaterial3D .tres)
 ├── fonts/           # ui_typography/ (.ttf / .otf / .woff2)
 ├── models/          # characters/, weapons_props/, environment_kits/ (.glb from Blender)
@@ -16,7 +17,7 @@ assets/
 ├── audio/           # bgm/, sfx_combat/, sfx_ui/ (.ogg / .wav)
 └── native/          # win_x64/, linux_x64/, macos_universal/ (.dll / .so / .dylib)
 ```
-> **Git Rule**: Always commit Godot's generated `*.import` and `*.uid` companion files alongside assets!
+> Preserve versioned `*.import` / `*.uid` metadata. Do not normalize generated sidecars or platform binary names. Vendored packs under `assets/third_party/` or `assets/external/` may retain upstream names; still record attribution and verify references. Never independently rename files with live scene references.
 
 ---
 

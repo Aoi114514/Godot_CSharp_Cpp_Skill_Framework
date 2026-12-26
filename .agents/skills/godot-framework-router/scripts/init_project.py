@@ -7,6 +7,7 @@ import json
 import re
 import subprocess
 import sys
+import unicodedata
 import uuid
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -16,7 +17,17 @@ from pathlib import Path
 BOOT_SCENE = "res://assets/scenes/boot/app_bootstrap.tscn"
 PLUGIN = "res://addons/native_export_helper/plugin.cfg"
 SDK_PROPERTY = "PackageVersion_Godot_NET_Sdk"
-MSBUILD_PROPERTIES = ("TargetFramework", "TargetFrameworks", "AssemblyName", "UsingGodotNETSdk", SDK_PROPERTY)
+MSBUILD_PROPERTIES = ("TargetFramework", "TargetFrameworks", "AssemblyName", "RootNamespace",
+                      "UsingGodotNETSdk", SDK_PROPERTY)
+# These segments are written verbatim into C# source; contextual keywords are legal.
+CSHARP_KEYWORDS = frozenset("""
+    abstract as base bool break byte case catch char checked class const continue decimal default delegate
+    do double else enum event explicit extern false finally fixed float for foreach goto if implicit in int
+    interface internal is lock long namespace new null object operator out override params private protected
+    public readonly ref return sbyte sealed short sizeof stackalloc static string struct switch this throw
+    true try typeof uint ulong unchecked unsafe ushort using virtual void volatile while
+    __arglist __makeref __reftype __refvalue
+""".split())
 SUPPORTED_ARCHITECTURES = (
     "Modular",
     "ECS",
@@ -52,6 +63,15 @@ def replace_yaml_field(yaml_text: str, key: str, new_value: str) -> str:
     if count != 1:
         raise ValueError(f"Expected one `{key}` field in project-profile.yaml.")
     return text
+
+
+def valid_namespace_segment(part: str) -> bool:
+    # Allow C# letters and underscore, then digits, connectors and combining marks.
+    # Avoid escaped identifiers and invisible formatting characters in generated source.
+    letters = ("Lu", "Ll", "Lt", "Lm", "Lo", "Nl")
+    return (bool(part) and part not in CSHARP_KEYWORDS
+            and (part[0] == "_" or unicodedata.category(part[0]) in letters)
+            and all(unicodedata.category(ch) in letters + ("Nd", "Pc", "Mn", "Mc") for ch in part[1:]))
 
 
 def select_project(root: Path, requested: str) -> Path | None:
@@ -135,6 +155,7 @@ def evaluate(project: Path, configuration: str) -> tuple[dict[str, str], list[st
 class GameProject:
     path: Path
     assembly: str
+    root_namespace: str
     sdk: str
 
 
@@ -143,13 +164,15 @@ def inspect_project(root: Path, profile: str, args: argparse.Namespace) -> GameP
     target = read_yaml_field(profile, "dotnet_target")
     sdk = read_yaml_field(profile, "godot_version")
     assembly = read_yaml_field(profile, "assembly_name")
-    print(f"[PROFILE] godot_version={sdk}; dotnet_target={target}; assembly_name={assembly}")
+    # Older profiles without the key used the framework namespace. Explicitly blank is invalid.
+    namespace = read_yaml_field(profile, "root_namespace") if profile_field("root_namespace").search(profile) else "GodotFramework"
+    print(f"[PROFILE] godot_version={sdk}; dotnet_target={target}; assembly_name={assembly}; root_namespace={namespace}")
     configured = report_godot_settings(root / "project.godot")
     project = select_project(root, args.csproj)
     if project:
         xml = ET.parse(project).getroot()
         print(f"[DECLARED] {project.name}: Sdk={xml.get('Sdk', '(not on Project)')}")
-        for key in ("TargetFramework", "TargetFrameworks", "AssemblyName"):
+        for key in ("TargetFramework", "TargetFrameworks", "AssemblyName", "RootNamespace"):
             values = [n.text or "(empty)" for n in xml.findall(f".//{{*}}PropertyGroup/{{*}}{key}")]
             print(f"[DECLARED] {key}={', '.join(values) if values else '(not declared here)'}")
         if not args.trust_msbuild:
@@ -162,19 +185,19 @@ def inspect_project(root: Path, profile: str, args: argparse.Namespace) -> GameP
             if leaks:
                 contaminated.append(f"{config} ({len(leaks)}): {', '.join(leaks[:3])}")
             tfm, tfms = props["TargetFramework"], props["TargetFrameworks"]
-            name, version = props["AssemblyName"], props[SDK_PROPERTY]
+            name, ns, version = props["AssemblyName"], props["RootNamespace"], props[SDK_PROPERTY]
             print(f"[MSBUILD {config}] TargetFramework={tfm}; TargetFrameworks={tfms}; "
-                  f"AssemblyName={name}; Godot.NET.Sdk={version}")
+                  f"AssemblyName={name}; RootNamespace={ns}; Godot.NET.Sdk={version}")
             if props["UsingGodotNETSdk"].lower() != "true" or not version:
                 raise ValueError(f"{project.name} does not evaluate as a versioned Godot.NET.Sdk project.")
             if tfm != "net10.0" or tfms:
                 raise ValueError(f"{config}: require single TargetFramework=net10.0; no automatic retargeting.")
             if config == "Debug":
-                if (assembly, sdk) != (name, version):
-                    print("[REVIEW] Profile differs; adoption will record the evaluated AssemblyName and Godot.NET.Sdk.")
-                assembly, sdk = name, version
-            elif (assembly, sdk) != (name, version):
-                raise ValueError(f"{config}: AssemblyName or Godot.NET.Sdk differs from Debug.")
+                if (assembly, namespace, sdk) != (name, ns, version):
+                    print("[REVIEW] Profile differs; adoption will record evaluated AssemblyName, RootNamespace and Godot.NET.Sdk.")
+                assembly, namespace, sdk = name, ns, version
+            elif (assembly, namespace, sdk) != (name, ns, version):
+                raise ValueError(f"{config}: AssemblyName, RootNamespace or Godot.NET.Sdk differs from Debug.")
         if contaminated:
             raise ValueError("Game Compile includes isolated sources: " + "; ".join(contaminated) +
                              ". Review DefaultItemExcludes and explicit Compile includes; do not delete tests.")
@@ -182,19 +205,25 @@ def inspect_project(root: Path, profile: str, args: argparse.Namespace) -> GameP
             raise ValueError(f"--godot-version conflicts with evaluated Godot.NET.Sdk/{sdk}.")
         if args.assembly and assembly != args.assembly:
             raise ValueError(f"--assembly conflicts with evaluated AssemblyName={assembly}.")
+        if args.root_namespace is not None and namespace != args.root_namespace:
+            raise ValueError(f"--root-namespace conflicts with evaluated RootNamespace={namespace}.")
     else:
         print("[PENDING] No root *.csproj; no evaluated properties.")
         sdk = args.godot_version or sdk
         assembly = args.assembly or configured or assembly
+        if args.root_namespace is not None:
+            namespace = args.root_namespace
     if target != "net10.0":
         raise ValueError("The framework requires dotnet_target=net10.0; review project-profile.yaml.")
     if configured and configured != assembly:
         raise ValueError(f"project.godot assembly_name={configured} conflicts with AssemblyName={assembly}.")
     if not assembly or assembly in (".", "..") or re.search(r'[\\/:*?"<>|\x00-\x1f]', assembly):
         raise ValueError("Unsafe or missing assembly name.")
+    if not all(valid_namespace_segment(part) for part in namespace.split(".")):
+        raise ValueError("Expected RootNamespace with unescaped, dot-separated C# identifiers (e.g. Studio.Game).")
     if not re.fullmatch(r"4\.\d+\.\d+(?:-[\w.-]+)?", sdk):
         raise ValueError("Expected a Godot.NET.Sdk 4.x.y version.")
-    return GameProject(project or root / f"{assembly}.csproj", assembly, sdk)
+    return GameProject(project or root / f"{assembly}.csproj", assembly, namespace, sdk)
 
 
 def print_status(root: Path, profile: str) -> None:
@@ -223,8 +252,12 @@ def bootstrap_project(root: Path, profile: str, game: GameProject, args: argpars
     if not arch or arch == "UNSET":
         arch = "Modular"
     updated = profile
+    if not profile_field("root_namespace").search(profile):
+        # Add the missing key at the same indentation as the existing project identity.
+        updated = re.sub(r"^([ \t]*)assembly_name:.*$", r'\g<0>\n\1root_namespace: ""', profile, flags=re.M)
     for key, value in (("project_name", args.name), ("primary_architecture", arch),
-                       ("assembly_name", game.assembly), ("godot_version", game.sdk)):
+                       ("assembly_name", game.assembly), ("root_namespace", game.root_namespace),
+                       ("godot_version", game.sdk)):
         updated = replace_yaml_field(updated, key, value)
 
     # Render missing outputs before writing. Existing project files are never opened for writing.
@@ -239,7 +272,7 @@ def bootstrap_project(root: Path, profile: str, game: GameProject, args: argpars
         text = (templates / template).read_text(encoding="utf-8")
         outputs[path] = re.sub(r"__([A-Z_]+)__", lambda m: values[m[1]], text) if values else text
 
-    render(game.path.name, "GodotFramework.csproj.tpl", GODOT_SDK_VERSION=game.sdk, ROOT_NAMESPACE="GodotFramework")
+    render(game.path.name, "GodotFramework.csproj.tpl", GODOT_SDK_VERSION=game.sdk, ROOT_NAMESPACE=game.root_namespace)
     if not solutions(root):
         # A project file can have a different name from its output assembly.
         guid = uuid.uuid5(uuid.NAMESPACE_DNS, f"godotframework.{game.path.stem}")
@@ -249,7 +282,7 @@ def bootstrap_project(root: Path, profile: str, game: GameProject, args: argpars
            ASSEMBLY_NAME=game.assembly, MAIN_SCENE=BOOT_SCENE, GODOT_SERIES=".".join(game.sdk.split(".")[:2]))
     render(PLUGIN.removeprefix("res://"), "native_export_plugin.cfg.tpl")
     render("addons/native_export_helper/NativeLibExportPlugin.cs", "NativeLibExportPlugin.cs.tpl")
-    render("Src/CSharp/Bootstrap/GameBootstrap.cs", "GameBootstrapTemplate.cs.tpl")
+    render("Src/CSharp/Bootstrap/GameBootstrap.cs", "GameBootstrapTemplate.cs.tpl", ROOT_NAMESPACE=game.root_namespace)
     render("Src/Cpp/CMakeLists.txt", "CMakeLists.txt.tpl")
     if not (root / "Src/Cpp/.gdignore").is_file():
         outputs[root / "Src/Cpp/.gdignore"] = ""
@@ -272,7 +305,8 @@ def bootstrap_project(root: Path, profile: str, game: GameProject, args: argpars
         print(f"[CREATE] {path.relative_to(root)}")
     if updated != profile:
         (root / "project-profile.yaml").write_text(updated, encoding="utf-8")
-        print(f"[UPDATE] project-profile.yaml: {args.name}, {arch}, {game.assembly}, Godot.NET.Sdk/{game.sdk}")
+        print(f"[UPDATE] project-profile.yaml: {args.name}, {arch}, {game.assembly}, "
+              f"RootNamespace={game.root_namespace}, Godot.NET.Sdk/{game.sdk}")
 
     if args.init_git and not (root / ".git").exists():
         subprocess.run(["git", "init", "-b", "main"], cwd=root, check=True)
@@ -298,6 +332,8 @@ def main() -> int:
         default="",
         help="New assembly name, or expected effective AssemblyName when adopting.",
     )
+    parser.add_argument("--root-namespace",
+                        help="New C# namespace (e.g. Studio.Game), or expected effective RootNamespace when adopting.")
     parser.add_argument(
         "--godot-version",
         type=str,

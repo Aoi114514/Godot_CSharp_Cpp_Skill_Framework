@@ -17,7 +17,8 @@
     <_GameProject Include="../../*.csproj" Condition="'$(GameProject)' == ''" />
     <_GameProject Include="$(GameProject)" Condition="'$(GameProject)' != ''" />
     <ProjectReference Include="@(_GameProject)" />
-    <Compile Include="../../Src/CSharp/Utils/MemoryPool/IMemoryPoolUtil.cs" Condition="'@(_GameProject)' == ''" />
+    <Compile Include="../../Src/CSharp/Utils/MemoryPool/*.cs" Condition="'@(_GameProject)' == ''" />
+    <Compile Include="../../Src/CSharp/Utils/NativeInterop/INativeInteropUtil.cs;../../Src/CSharp/Utils/NativeInterop/SafeNativeHandle.cs" Condition="'@(_GameProject)' == ''" />
   </ItemGroup>
   <Target Name="CheckGameProject" BeforeTargets="PrepareForBuild">
     <Error Condition="@(_GameProject->Count()) &gt; 1" Text="Multiple root projects. Run run_tests.py --project Game.csproj." />

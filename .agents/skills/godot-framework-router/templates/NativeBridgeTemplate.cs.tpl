@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 using GodotFramework.Utils.Diagnostics;
 using GodotFramework.Utils.NativeInterop;
 
-namespace GodotFramework.Logic.__MODULE_NAME__;
+namespace __ROOT_NAMESPACE__.Logic.__MODULE_NAME__;
 
 /// <summary>
 /// Blittable 4-byte packed struct shared across C# and C++ (<c>Src/Cpp/__MODULE_NAME__/</c>).
@@ -40,10 +40,11 @@ internal sealed class __MODULE_NAME__ContextHandle : SafeNativeHandle
 
 /// <summary>
 /// Source-generated .NET 10 <see cref="LibraryImportAttribute"/> bridge for <c>__NATIVE_LIB_NAME__</c>.
-/// Restricted strictly to the <c>Logic</c> layer (<c>Presentation</c> and <c>Data</c> MUST NOT call P/Invoke directly).
+/// This module owns the bridge. Presentation and Data must not call P/Invoke directly.
 /// </summary>
 /// <remarks>
-/// Module: <c>Logic.__MODULE_NAME__</c> | Alloc-Free: <c>true (steady-state)</c> | Thread-Safe: <c>true (distinct handles)</c>
+/// Serialize calls per context. Distinct contexts still require non-overlapping writes and native support.
+/// Library loading, initialization and failure diagnostics can allocate. Measure steady-state calls.
 /// </remarks>
 internal static partial class __MODULE_NAME__NativeMethods
 {
@@ -64,28 +65,29 @@ internal static partial class __MODULE_NAME__NativeMethods
 
     [LibraryImport(NATIVE_LIB_NAME)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static unsafe partial int __MODULE_PREFIX__StepBatch(
-        nint contextPtr,
+    private static unsafe partial int __MODULE_PREFIX__StepBatch(
+        __MODULE_NAME__ContextHandle contextHandle,
         __MODULE_STRUCT_NAME__* itemsPtr,
         int itemCount,
-        float deltaTime);
+        float deltaSeconds);
 
     public static unsafe void StepBatchSafe(
         __MODULE_NAME__ContextHandle contextHandle,
         Span<__MODULE_STRUCT_NAME__> itemsSpan,
-        float deltaTime)
+        float deltaSeconds)
     {
         ArgumentNullException.ThrowIfNull(contextHandle);
+        ObjectDisposedException.ThrowIf(contextHandle.IsClosed || contextHandle.IsInvalid, contextHandle);
         if (itemsSpan.IsEmpty)
         {
             return;
         }
 
-        nint _rawContextPtr = contextHandle.DangerousGetValidPointer();
-        fixed (__MODULE_STRUCT_NAME__* _pinnedItemsPtr = itemsSpan)
+        // SafeHandle marshalling holds a reference across the native call; fixed pins only the data.
+        fixed (__MODULE_STRUCT_NAME__* pinnedItemsPtr = itemsSpan)
         {
-            int _status = __MODULE_PREFIX__StepBatch(_rawContextPtr, _pinnedItemsPtr, itemsSpan.Length, deltaTime);
-            NativeErrorGuard.ThrowIfFailed(_status, nameof(__MODULE_PREFIX__StepBatch));
+            int status = __MODULE_PREFIX__StepBatch(contextHandle, pinnedItemsPtr, itemsSpan.Length, deltaSeconds);
+            NativeErrorGuard.ThrowIfFailed(status, nameof(__MODULE_PREFIX__StepBatch));
         }
     }
 }

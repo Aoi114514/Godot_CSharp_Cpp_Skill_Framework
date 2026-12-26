@@ -57,6 +57,8 @@ class RunnerTests(unittest.TestCase):
             self.assertFalse(run_tests.run_suite("csharp", [], trx))
 
     def test_multiple_projects_require_explicit_root_selection(self):
+        (self.root / "Tests/CSharpTests").mkdir(parents=True)
+        self.report("Tests/CSharpTests/My Tests.csproj", "<Project />")
         (self.root / "Other.csproj").touch()
         game = self.root / "My Game.csproj"
         game.touch()
@@ -65,6 +67,27 @@ class RunnerTests(unittest.TestCase):
                 run_tests.run_csharp(self.root, None)
             run_tests.run_csharp(self.root, game.name)
             self.assertIn(f"-p:GameProject={game}", run.call_args.args[1])
+
+    def test_test_project_selection_is_independent_of_game_project(self):
+        game = self.report("Game.csproj", "<Project />")
+        directory = self.root / "Tests/CSharpTests"
+        directory.mkdir(parents=True)
+        with patch.object(run_tests, "ROOT", self.root), patch.object(run_tests, "run_suite") as run:
+            with self.assertRaisesRegex(ValueError, "no test project"):
+                run_tests.run_csharp(self.root, game.name)
+            custom = self.report("Tests/CSharpTests/Studio Tests.csproj", "<Project />")
+            run_tests.run_csharp(self.root, None)
+            self.assertEqual(run.call_args.args[1][2], str(custom))
+            self.report("Tests/CSharpTests/GodotFramework.Tests.csproj", "<Project />")
+            run.reset_mock()
+            for selection in (None, game.name, "../../Game.csproj", str(game), "Missing.csproj"):
+                with self.subTest(selection=selection), self.assertRaisesRegex(ValueError, "--test-project"):
+                    run_tests.run_csharp(self.root, game.name, selection)
+            run.assert_not_called()
+            for selection in (custom.name, str(custom.relative_to(self.root))):
+                run_tests.run_csharp(self.root, game.name, selection)
+                self.assertEqual(run.call_args.args[1][2], str(custom))
+                self.assertIn(f"-p:GameProject={game}", run.call_args.args[1])
 
     def test_compare_detects_replaced_and_skipped_cases_even_at_equal_counts(self):
         def trx(name, cases):
