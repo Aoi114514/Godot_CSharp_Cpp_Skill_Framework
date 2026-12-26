@@ -68,16 +68,10 @@ Every file, interface, class, and non-trivial method MUST include concise, struc
 
 ---
 
-## 3. High-Abstraction WITHOUT Performance Penalty (Zero-Cost Design)
-High architectural abstraction is **encouraged**, provided hot paths (`_Process`, `_PhysicsProcess`, tick loops) obey data-oriented execution patterns:
-
-1. **Batch Interface Dispatch (Push Interfaces Up One Level)**:
-   - ❌ **Forbidden**: Calling `IEntityBehavior.Tick(float dt)` inside a `for` loop of 5,000 objects.
-   - ✅ **Required**: Abstract at the **Processor / Pipeline** boundary:
-     `public interface ISimulationStage<TData> where TData : unmanaged { void ExecuteBatch(Span<TData> dataBatch, float deltaTime); }`
-2. **Constrained Generics for Static Polymorphism**:
-   - Use `where TPolicy : struct, IExecutionPolicy<TItem> where TItem : unmanaged` so RyuJIT / NativeAOT completely devirtualizes and inlines `policy` calls at compile time with zero heap boxing.
-3. **Strict Hot-Path Blacklist (Zero GC Spikes)**:
+## 3. Budget first; optimize the measured bottleneck
+1. Record workload, hardware, renderer, warmup and frame-time distribution. A missing profile budget is unknown, not a zero-allocation mandate. Prefer simple C# and the existing pipeline. Fix algorithms, update frequency and data locality before considering native dispatch or compute. Measure transfer, synchronization and memory costs as well as kernel time. Keep the simpler implementation if end-to-end benefit is absent.
+2. For measured throughput problems, try batching across entities (`ExecuteBatch(Span<T> batch, float dt)`), not one native call per entity. Inspect actual allocations and timing rather than promising JIT inlining. Over 450 lines is a review cue: split by owner or phase, not line count alone.
+3. **Hot-path defaults** (the static LINQ import heuristic cannot infer call frequency; justify a cold import with `using System.Linq; // GUARDRAIL_ALLOW_LINQ: startup table sort`):
    - **NO `System.Linq`** (`.Where`, `.Select`, `.ToList`, `.OrderBy`) in per-frame or per-tick gameplay paths.
    - **NO Boxing / Closure Captures**: Never pass `struct` instances as `object` or capture local variables in per-frame lambdas.
    - **NO Runtime String Lookups**: Always fetch Godot `StringName` values via `StringNameCache.Get(...)` (`Src/CSharp/Utils/GodotCache/`).

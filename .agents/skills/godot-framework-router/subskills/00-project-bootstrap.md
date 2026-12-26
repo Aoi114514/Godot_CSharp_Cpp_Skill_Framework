@@ -3,13 +3,13 @@
 ## 1. Repository Layout Overview (`Src/` Game Engineering Standard)
 ```text
 <RepoRoot>/
-├── project-profile.yaml             # Project identity, Godot 4.7.2 + .NET 10 targets & architecture gate
-├── Directory.Build.props            # Shared .NET 10 / C# 14 compiler, unsafe, Roslyn style & Test/Export isolation
+├── project-profile.yaml             # Project identity, intended SDK / framework & architecture defaults
+├── Directory.Build.props            # Shared build defaults; verify effective properties after imports
 ├── Src/                             # First-party source code (strictly separated by language & layer)
 │   ├── CSharp/
 │   │   ├── Bootstrap/               # Composition Root: startup DI wiring & reverse-order Dispose()
 │   │   ├── Presentation/            # Godot Node/Control view binders (.tscn) & MultiMesh visual bridges
-│   │   ├── Logic/                   # Pure C# gameplay rules (ECS/MVP/MVVM/DDD/StateChart/Hybrid-DOD) & P/Invoke
+│   │   ├── Logic/                   # Pure C# gameplay rules (Modular or domain-specific) & P/Invoke
 │   │   ├── Data/                    # Blittable POD structs (Pack=4), immutable config DTOs, save snapshots
 │   │   └── Utils/                   # Pre-implemented zero-GC engine & native interop infrastructure
 │   └── Cpp/
@@ -19,38 +19,46 @@
 │       └── Utils/NativeAbi/         # Shared ABI export macro, status codes & noexcept firewall
 ├── addons/                          # Godot Editor plugins (e.g., native_export_helper/)
 ├── assets/                          # Lowercase snake_case game resources (assets/<type>/<purpose>/)
-└── Test/                            # Untracked local sandbox (managed via toggle_test_gdignore.py)
+├── Tests/                           # Tracked regression suites; keep .gdignore in place
+└── Sandbox/                         # Ignored local experiments (legacy Test/ also ignored)
 ```
 
 ---
 
 ## 2. Two Supported Day-0 Initialization Workflows
 
-Before scaffolding gameplay modules, inspect readiness via:
+For a review or initial inventory use **static inspection**, not initialization. This does not invoke MSBuild or require `primary_architecture` to be set:
 ```bash
 python3 .agents/skills/godot-framework-router/scripts/init_project.py --status
 ```
-If `primary_architecture` (or `project_name` when bootstrapping a game) is `"UNSET"`, **ask the user first**, then run `init_project.py`:
+`[PROFILE]` is intent, `[DECLARED]` is raw project XML (possibly conditional or unevaluated), and `[UNVERIFIED]` means the effective values are unknown. A zero exit with pending entries is **not** evidence of a build, launch or playable game. Multiple root projects require `--csproj Game.csproj`; the script does not guess from filenames or the first solution.
 
-### Workflow A: Fresh Repository Bootstrap (Empty Folder -> Playable Godot Project)
-When no `project.godot` or `*.csproj` exists at the repository root:
+### Workflow A: Fresh framework checkout → game scaffold
+When creating a game in a checkout with no root `project.godot` or `*.csproj`, use the requested project name. `--arch` is optional: keep the profile's chosen architecture, otherwise default to `Modular`. Accept custom names and preserve existing domain boundaries. `--init-git` is optional, only for an intended new repository.
 ```bash
 python3 .agents/skills/godot-framework-router/scripts/init_project.py \
-  --name "<ProjectName>" \
-  --arch "<ECS|MVP|MVVM|DDD|StateChart|Hybrid-DOD>" \
-  --init-git
+  --name "StarfrontTactics"
 ```
 This deterministically generates:
 1. `project.godot` (`config_version=5`, `dotnet/project/assembly_name`, `run/main_scene="res://assets/scenes/boot/app_bootstrap.tscn"`).
-2. `GodotFramework.sln` + `GodotFramework.csproj` (`Godot.NET.Sdk/4.7.2`, `net10.0`, `C# 14.0`, `RollForward=LatestMajor`, governed by root `Directory.Build.props`).
+2. `GodotFramework.sln` + `GodotFramework.csproj` (default `Godot.NET.Sdk/4.7.2`, `net10.0`, `RollForward=LatestMajor`; compiler defaults in `Directory.Build.props`). `--assembly` and `--godot-version` override the new project defaults.
 3. `Src/CSharp/Bootstrap/GameBootstrap.cs` + `assets/scenes/boot/app_bootstrap.tscn`.
-4. `addons/native_export_helper/{plugin.cfg,NativeLibExportPlugin.cs}`.
+4. `addons/native_export_helper/{plugin.cfg,NativeLibExportPlugin.cs}`; the **new** `project.godot` enables the plugin.
 5. `git init -b main` + `git lfs install --local` (when `--init-git` is passed).
 
 ### Workflow B: Adopting an Existing Godot Editor Project
-If the user already created `project.godot`, `<MyGame>.sln`, and `<MyGame>.csproj` via Godot Editor (*Project -> Tools -> C# -> Create C# Solution*):
-1. Run the same `init_project.py --name "<MyGame>" --arch "<Arch>"` command—it **preserves** the existing `project.godot`, `<MyGame>.sln`, and `<MyGame>.csproj`, recording `assembly_name` in `project-profile.yaml`.
-2. Because root **`Directory.Build.props`** is automatically imported by MSBuild into every `.csproj`, `net10.0`, `C# 14.0`, `AllowUnsafeBlocks`, `Nullable`, `EnforceCodeStyleInBuild`, `InternalsVisibleTo("GodotFramework.Tests")`, and `Test/` / `Src/Cpp/` exclusions apply **automatically**!
+1. Inspect the existing worktree and merge framework files deliberately, **never overwrite** the game's build configuration. Verify `Directory.Build.props` defaults and test exclusions: project properties and later imports can override them. Copying the file does **not** convert the project to .NET 10.
+2. Use the static status first. **Only after trusting the project, imports and SDK sources**, opt into `dotnet msbuild -getProperty:... -getItem:Compile` (MSBuild 17.8+). Evaluation may load code and resolve SDK packages. No `Build` target is requested. Omit `--csproj` if there is exactly one root project.
+
+   ```bash
+   python3 .agents/skills/godot-framework-router/scripts/init_project.py --status --csproj MyGame.csproj --trust-msbuild
+   python3 .agents/skills/godot-framework-router/scripts/init_project.py --name "MyGame" --csproj MyGame.csproj --trust-msbuild
+   ```
+
+3. Verify `[MSBUILD Debug]`, `ExportDebug` and `ExportRelease`: single `TargetFramework=net10.0`, Godot.NET.Sdk, consistent `AssemblyName` and SDK version. Unsupported or failed evaluation, a conflicting Godot assembly, or mismatched explicit `--assembly` / `--godot-version` expectations stop adoption **before scaffolding or profile changes**. Resolve intentionally and recheck; never silently retarget. A successful adoption records the evaluated assembly and SDK in the profile, not the `.csproj` stem or the editor's installed version.
+   Check `[COMPILE ...] isolated_sources=0` in all three configurations **again after copying tests**. Root `Test/`, `Tests/` and `Sandbox/` sources in the evaluated game `Compile` list block adoption, including explicit includes. Preserve needed capture scripts in a separate test host before excluding them. This check cannot see items created inside build targets or custom export filters.
+4. Existing `.csproj`, `.sln`/`.slnx`, `project.godot`, bootstrap and plugin files are preserved; missing scaffold files are added. If there is only `project.godot`, generation uses its configured assembly when available. **Check `run/main_scene` (including `uid://` references) and `[editor_plugins] enabled` in Godot.** A generated bootstrap scene does not replace an existing startup path; integrate the composition root manually and enable `native_export_helper` if needed. Check the solution references the selected project and the editor loads the correct DLL.
+5. Build the actual game project, then exercise the intended entry scene in the matching .NET editor. Run the relevant regression and export checks separately; successful property evaluation only verifies the inspected settings, not other platforms, compiler switches or packaging.
 
 ---
 

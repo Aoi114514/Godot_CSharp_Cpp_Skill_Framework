@@ -4,10 +4,9 @@
 
 ## Mandatory Startup Sequence
 1. At the start of ANY task, load **ONLY** `.agents/skills/godot-framework-router/SKILL.md`.
-2. Follow the **3-Step Progressive Disclosure Protocol** inside `SKILL.md` to selectively read ONLY the specific `subskills/*.md`, `references/*.md`, and `templates/*.tpl` files relevant to the current task.
-3. Read `project-profile.yaml` before initializing the project or creating gameplay modules under `Src/`. If `primary_architecture` is set to `UNSET`, pause and ask the user to specify their primary architecture (e.g., `ECS`, `Hybrid-DOD`, `MVP`, `MVVM`, `DDD`, `StateChart`), then follow `subskills/00-project-bootstrap.md` (`scripts/init_project.py`).
-4. Before concluding any code (`Src/`), registry, or scene (`assets/`) task, execute:
+2. Route by task and observable outcome. Read-only requests never initialize or rewrite the project. Read `project-profile.yaml` before bootstrap or gameplay work; `UNSET` is not a global stop. Respect the active design index, current worktree and user scope.
+3. Before concluding code, registry, or scene changes, run:
    ```bash
    python3 .agents/skills/godot-framework-router/scripts/verify_guardrails.py
    ```
-   and resolve every violation reported.
+   Resolve new violations; report pre-existing failures without unrelated rewrites. Run the applicable tests and scene/visual checks in the router. Never imply playability from a green static check.

@@ -1,0 +1,5 @@
+{
+  "documents": [
+    {"topic": "game", "status": "active", "path": "docs/game/vision.md"}
+  ]
+}

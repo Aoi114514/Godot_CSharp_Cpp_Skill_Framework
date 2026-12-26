@@ -1,6 +1,6 @@
 # Project Identity, Engine & Architecture Profile
 # Run `python3 .agents/skills/godot-framework-router/scripts/init_project.py --name <GameName> --arch <Arch>`
-# on Day-0 bootstrap, or edit `primary_architecture` manually before scaffolding gameplay modules.
+# on Day-0 bootstrap. Omit --arch for Modular. Extensible sections below guide agents, not engine settings.
 
 project:
   project_name: "UNSET" # Display & project.godot title (set via init_project.py or manually)
@@ -9,22 +9,21 @@ project:
   bootstrap_scene: "res://assets/scenes/boot/app_bootstrap.tscn"
 
 engine:
-  godot_version: "4.7.2" # Latest stable Godot 4.7.x (Godot.NET.Sdk/4.7.2; forward-compatible with 4.8)
+  godot_version: "4.7.2" # Template SDK; verify against the actual editor before upgrading.
   dotnet_target: "net10.0" # Latest .NET 10 LTS supported by Godot CLR host (RollForward=LatestMajor)
   csharp_lang_version: "14.0"
   cpp_standard: "c++20"
   interop_mode: "csharp_main_cpp_pinvoke" # Scheme 2: C# Main + Pure C++ P/Invoke Backend
 
 architecture:
-  # Supported presets or custom strings: UNSET | ECS | MVP | MVVM | DDD | StateChart | Hybrid-DOD
-  # MUST be declared by the user before AI generates Logic/Presentation module scaffolding.
+  # Default only: Modular | ECS | MVP | MVVM | DDD | StateChart | Hybrid-DOD | custom
   primary_architecture: "UNSET"
+  domains: {} # e.g. {player: StateChart, ui: MVP}; existing boundaries win over defaults
+  native_backend: profiling_driven
   enforce_three_layer_separation: true # Bootstrap -> Presentation -> Logic -> Data (strictly unidirectional)
 
 procedural_generation_whitelist:
-  # Runtime `new Node()` is globally forbidden.
-  # Only pure data-driven geometry/rendering buffers registered below may be populated at runtime
-  # inside pre-authored `.tscn` container prefabs.
+  # Declare hosts/owners before introducing a procedural pipeline. See subskills 04 and 11.
   allowed_runtime_data_apis:
     - "RenderingServer"
     - "MultiMesh"
@@ -32,3 +31,22 @@ procedural_generation_whitelist:
     - "SurfaceTool"
     - "ImageTexture"
   registered_procedural_modules: []
+
+development:
+  stage: prototype # prototype | vertical_slice | production
+  genre: null
+  dimension: null
+  platforms: []
+  input_devices: []
+  design_index: "docs/game/index.json"
+
+performance:
+  target_hardware: null
+  target_fps: null
+  frame_p95_ms: null
+  hot_path_alloc_bytes_per_tick: null
+
+verification:
+  scene_smoke_for_runtime_changes: true
+  visual_review_for_visible_changes: true
+  regression_for_bugfixes: true

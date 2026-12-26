@@ -6,18 +6,18 @@ using Godot;
 namespace GodotFramework.EditorTools;
 
 /// <summary>
-/// Godot EditorPlugin entry point registering <see cref="NativeLibExportPlugin"/> when enabled
+/// Godot EditorPlugin entry point registering <see cref="NativeLibraryExporter"/> when enabled
 /// under <c>Project Settings -&gt; Plugins</c>. Place alongside <c>plugin.cfg</c> inside
 /// <c>addons/native_export_helper/</c>.
 /// </summary>
 [Tool]
-public partial class NativeExportHelperPlugin : EditorPlugin
+public partial class NativeLibExportPlugin : EditorPlugin
 {
-    private NativeLibExportPlugin? _exportPlugin;
+    private NativeLibraryExporter? _exportPlugin;
 
     public override void _EnterTree()
     {
-        _exportPlugin = new NativeLibExportPlugin();
+        _exportPlugin = new NativeLibraryExporter();
         AddExportPlugin(_exportPlugin);
     }
 
@@ -36,7 +36,7 @@ public partial class NativeExportHelperPlugin : EditorPlugin
 /// from <c>res://assets/native/</c> beside the exported game executable (outside the <c>.pck</c> archive).
 /// </summary>
 [Tool]
-public partial class NativeLibExportPlugin : EditorExportPlugin
+public partial class NativeLibraryExporter : EditorExportPlugin
 {
     public const string PLUGIN_NAME = "GodotNativePInvokeExporter";
 

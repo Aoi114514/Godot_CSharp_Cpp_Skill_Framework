@@ -1,54 +1,37 @@
 ---
 name: godot-framework-router
-description: Master directory and on-demand routing skill for this Godot 4.7+ C# (.NET 10 LTS / C# 14) + C++20 (P/Invoke) game framework (`Src/` layout). Load ONLY this skill initially on every conversation turn, then selectively read matching subskills, registries, and templates as needed.
+description: Route Godot C# game design, gameplay, debugging, native C++20 interop, rendering, testing and delivery tasks by outcome. Read only matching guides.
 ---
 
-# Godot C# (.NET 10) + C++20 Framework — Master Directory & Router Skill (v1.2)
+# Godot 游戏研发路由 · v2.0.1
 
-## Core Operating Principle (Zero Context Bloat)
-This skill acts as a **lightweight routing table**. **NEVER** preload all files in `subskills/` or `templates/` at once.
-- Paths starting with `subskills/`, `references/`, `templates/`, or `scripts/` resolve relative to `.agents/skills/godot-framework-router/`.
-- Paths starting with `Src/`, `assets/`, `addons/`, or `project-profile.yaml` resolve relative to the **repository root**.
+目标是可验证的游戏行为。不要为符合模板而改玩法、引入 C++、迁移架构或重写现有场景。下表路径相对本目录；`Src/`、`assets/`、`docs/`、`Tests/`、`project-profile.yaml` 相对项目根。只读命中的行，不扫描整个技能库。
 
----
+## 1 · 先定范围与依据
 
-## Step 1: Mandatory Pre-Flight Checks (Run Before Planning or Writing Code)
+- **只读**：分析、评审、估算时不初始化、不写文件、不运行有副作用的构建或引擎。`UNSET` 不阻塞。其他任务先看工作区已有修改、目标实现及调用方；不覆盖、回滚或顺带格式化他人的工作。
+- **玩法或跨系统变更**：看 profile 和 `development.design_index`（默认 `docs/game/index.json`），按主题读 active 文档。以用户当前明确要求和已确认设计为准；历史草稿不是需求，路线图不是已实现功能。缺少索引的旧项目就地查当前文档和测试，不擅自立项。权威冲突会改变玩法时先列差异并确认。
+- **先给出可观察结果**：玩家操作 → 状态变化 → 可见反馈；至少一个不应发生的结果。小改动一句即可。原型优先可撤销的最小方案，垂直切片验证完整循环，正式版本保留回归和迁移路径。新工程默认 Modular；既有工程沿用本地约定。破坏性迁移、引入新依赖、存档不兼容、删除资产需明确授权。
 
-1. **Verify Project Bootstrap & Primary Architecture**:
-   - Inspect `project-profile.yaml` at the repository root.
-   - If bootstrapping a new project or `architecture.primary_architecture` is `"UNSET"`, **STOP IMMEDIATELY**, ask the user for project name / primary gameplay architecture (`ECS`, `Hybrid-DOD`, `MVP`, `MVVM`, `DDD`, `StateChart`), and read `subskills/00-project-bootstrap.md`.
-   - Enforce **`Bootstrap -> Presentation -> Logic -> Data -> Utils`** unidirectional separation under `Src/` and **C# Main (.NET 10) + Pure C++20 P/Invoke (Scheme 2)** boundaries.
-2. **Anti-Reinventing-the-Wheel Lookup**:
-   - Before writing ANY helper, pool, math routine, native handle wrapper, ring buffer, or Godot validator, read `references/utility-registry.md` and reuse `Src/CSharp/Utils/` & `Src/Cpp/Utils/`.
-3. **Module Interface Lookup**:
-   - Before referencing another module, read `references/module-interface-catalog.md`. Cross-module calls MUST go exclusively through `I<ModuleName>Module.cs` or `<module_name>_api.h`.
+## 2 · 选工作流，再选相关领域
 
----
+| 触发条件 | 按需阅读 | 伴随材料（用到再读） |
+|---|---|---|
+| 新建、接管、项目文件、启动 | `subskills/00-project-bootstrap.md` | `scripts/init_project.py`、`templates/project.godot.tpl`、`templates/GameBootstrapTemplate.cs.tpl` |
+| 跨模块、新领域、依赖 | `subskills/01-architecture-layers.md` | 调用其他模块先查 `references/module-interface-catalog.md`；公共门面用 `templates/IModuleTemplate.cs.tpl` |
+| C# / C++ 编码或性能 | `subskills/02-coding-naming-perf.md` | 已有代码局部修改勿全局改名 |
+| 原生、ABI、动态库、导出插件 | `subskills/03-cpp-pinvoke-safety.md` | `templates/module_api.h.tpl`、`templates/NativeBridgeTemplate.cs.tpl`、`templates/CMakeLists.txt.tpl` |
+| 场景、预制体、对象池 | `subskills/04-godot-prefab-scene.md` | `templates/prefab_node3d.tscn.tpl` 等、`references/asset-manifest.md` |
+| 美术、模型、纹理、SVG | `subskills/05-asset-blender-svg.md` | `references/asset-manifest.md` |
+| 新增工具、池、数学函数、封装 | `subskills/06-utils-anti-reinvent.md` | 先查 `references/utility-registry.md` |
+| 自动测试、打包隔离、回归迁移 | `subskills/07-isolated-testing.md` | `scripts/run_tests.py`、`scripts/toggle_test_gdignore.py`；迁移时用 `scripts/compare_tests.py` |
+| 新玩法、设计、Bug、优化、重构、发布 | `subskills/08-workflows.md` | 仅持久决策用 `docs/game/README.md` |
+| 操作、战斗、角色、手感、UI | `subskills/09-gameplay.md` | 选对应交互与反例，不默认堆特效 |
+| Godot 运行时、输入、物理、资源、切场景 | `subskills/10-godot-runtime.md` | `scripts/smoke_scene.py` |
+| 流式世界、GPU、跨端数据、渲染回归 | `subskills/11-world-render.md` | 仅有原生边界时追加 03 |
 
-## Step 2: On-Demand Subskill & Template Routing Table
+## 3 · 以证据交付
 
-Selectively read **ONLY** the subskill(s) and companion template(s) matching your current task scope:
-
-| Task Scope / Trigger Condition | Subskill File to Read | On-Demand Template / Script / Registry |
-| :--- | :--- | :--- |
-| Day-0 project initialization, adopting an existing Godot C# solution, `Directory.Build.props`, or wiring `Src/CSharp/Bootstrap/` | `subskills/00-project-bootstrap.md` | `scripts/init_project.py`<br>`templates/project.godot.tpl`<br>`templates/GodotFramework.sln.tpl`<br>`templates/GodotFramework.csproj.tpl`<br>`templates/GameBootstrapTemplate.cs.tpl` |
-| Creating modules/submodules, organizing `Src/` directories, 3-layer separation, or mapping user's primary architecture (`ECS`/`MVP`/`MVVM`/`DDD`/`StateChart`/`Hybrid-DOD`) | `subskills/01-architecture-layers.md` | `references/module-interface-catalog.md`<br>`templates/IModuleTemplate.cs.tpl` |
-| Writing or reviewing **ANY** C# or C++ source code (strict `_camelCase` temporaries, `ALL_UPPER_SNAKE_CASE` constants/enums, comments, zero-GC hot paths) | `subskills/02-coding-naming-perf.md` | *(Enforced by `.editorconfig`, `Directory.Build.props` & `verify_guardrails.py`)* |
-| Writing C++20 compute backends, `extern "C"` APIs, `.NET 10` `[LibraryImport]` bridges, `SafeHandle`, CMake targets, or native export addons | `subskills/03-cpp-pinvoke-safety.md` | `templates/CMakeLists.txt.tpl`<br>`templates/module_api.h.tpl`<br>`templates/NativeBridgeTemplate.cs.tpl`<br>`templates/NativeLibExportPlugin.cs.tpl`<br>`templates/native_export_plugin.cfg.tpl` |
-| Creating or editing Godot `.tscn` scenes (2D/3D/UI/Boot), `[Export]` wiring, `PrefabPoolUtil`, or `MultiMesh` procedural containers | `subskills/04-godot-prefab-scene.md` | `templates/prefab_node3d.tscn.tpl`<br>`templates/prefab_node2d.tscn.tpl`<br>`templates/prefab_control_ui.tscn.tpl`<br>`references/asset-manifest.md` |
-| Organizing `assets/` (`configs`, `materials`, `fonts`, `models`, `textures`, `svg`), Blender `.glb` exports, external/AI art, or ThorVG `<svg>` | `subskills/05-asset-blender-svg.md` | `references/asset-manifest.md` |
-| Extracting reusable infrastructure into `Src/CSharp/Utils/` or `Src/Cpp/Utils/` and preventing duplicate helpers | `subskills/06-utils-anti-reinvent.md` | `references/utility-registry.md` |
-| Writing headless CLI unit tests (`dotnet test`), C++ ASan runners, or toggling `Test/.gdignore` for Editor vs. clean exports | `subskills/07-isolated-testing.md` | `scripts/toggle_test_gdignore.py`<br>`templates/GodotFramework.Tests.csproj.tpl`<br>`templates/CppTestsCMakeLists.txt.tpl` |
-
----
-
-## Step 3: Post-Task Automated Verification & Registry Sync
-
-1. **Sync Registries Bidirectionally**:
-   - Added/modified a module contract? Update `references/module-interface-catalog.md`.
-   - Added/extended a utility in `Src/*/Utils/`? Update `references/utility-registry.md`.
-   - Added `.glb`, textures, `.svg`, config tables, or `.tscn` prefabs? Update `references/asset-manifest.md`.
-2. **Ensure Export-Safe Test Isolation**:
-   - Run `python3 .agents/skills/godot-framework-router/scripts/toggle_test_gdignore.py --mode export` before release packaging (`--mode editor` while testing `Test/SandboxScenes/`).
-3. **Execute Static Guardrail Check**:
-   - Run `python3 .agents/skills/godot-framework-router/scripts/verify_guardrails.py` and resolve all reported errors before finishing.
+1. 改动公共接口、工具、资源时同步对应注册表，移动/删除要反查旧路径。设计换代时同步索引和回归。运行 `python3 .agents/skills/godot-framework-router/scripts/verify_guardrails.py`；设计索引另运行 `scripts/check_design.py`。不要靠删除测试、放宽阈值或批量豁免换绿灯。
+2. **代码**构建受影响目标并跑相关测试，报告通过/失败/跳过数；**场景或运行时**用匹配的 Godot .NET 冒烟；**可见变化**还要真实渲染、固定视角对照或提供人工复现；**性能**同场景前后实测；**发布**检查导出产物并在干净环境启动。只读任务只给分析证据。
+3. 分开报告改动、实际执行结果、未验证项及下一条复现命令。零用例、仅编译、静态通过、无图形冒烟均不能证明玩法/画面正确。工具缺失或目标无法启动时说明阻塞，不把未验证写成通过。

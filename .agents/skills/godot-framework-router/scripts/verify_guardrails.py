@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-Automated Architecture, Dependency, Interop, Registry & Naming Guardrail Verifier (v1.2)
+Automated Architecture, Dependency, Interop, Registry & Naming Guardrail Verifier (v2.0)
 for Godot 4.7+ (C# .NET 10 LTS + C++20 P/Invoke) Skill Framework (`Src/` Layout).
 
 Checks enforced:
-1.  [GIT-01..05]     `/Test/`, `.godot/`, and `export_credentials.cfg` ignored in `.gitignore`; zero Git-tracked files in `Test/`.
+1.  [GIT-01..06]     Ignore Test/ and Sandbox/ locally; keep Tests/ versionable but hidden from Godot.
 2.  [PROFILE-01..02] `project-profile.yaml` uses `.NET 10` (`net10.0`) and `primary_architecture` is set once business modules exist.
 3.  [ARCH-00..03]    No legacy `Code/` folder; single `I*Module.cs` per module; no cross-module internal submodule namespace imports.
 4.  [LAYER-01..03]   Strict unidirectional layer imports (`Bootstrap -> Presentation -> Logic -> Data -> Utils`), zero `Test` imports in `Src/`, and zero `Node` inheritance in `Logic`/`Data`.
@@ -13,7 +13,7 @@ Checks enforced:
 7.  [PERF-01]        Zero `System.Linq` imports in `Logic/` or `Presentation/` gameplay paths (unless explicitly opted out with `GUARDRAIL_ALLOW_LINQ`).
 8.  [NAME-01..02]    Mandatory `_camelCase` prefix on temporary variables (`for`, `foreach`, `fixed`, `using`) in C# & C++.
 9.  [CPP-01..03]     `Src/Cpp/.gdignore` present, single `*_api.h` per C++ module, and zero `godot_cpp/` dependencies.
-10. [ASSET-01..03]   `assets/` lowercase `snake_case`, zero `CSG*3D` nodes in production `.tscn`, and ThorVG `.svg` compliance.
+10. [ASSET-01..04]   Asset names, forbidden CSG nodes, SVG checks, and local external resource paths.
 11. [REG-01..02]     Bidirectional sync between disk (`Src/`, `assets/`) and `utility-registry.md`, `module-interface-catalog.md`, & `asset-manifest.md`.
 """
 
@@ -30,7 +30,7 @@ FORBIDDEN_GODOT_NODE_CTORS = (
     "CSGShape3D", "CSGBox3D", "CSGSphere3D", "CSGCylinder3D", "CSGTorus3D", "CSGPolygon3D", "CSGMesh3D", "CSGCombiner3D",
     "CharacterBody2D", "CharacterBody3D", "RigidBody2D", "RigidBody3D",
     "StaticBody2D", "StaticBody3D", "Area2D", "Area3D",
-    "CollisionShape2D", "CollisionShape3D", "CollisionPolygon2D", "CollisionPolygon2D",
+    "CollisionShape2D", "CollisionShape3D", "CollisionPolygon2D", "CollisionPolygon3D",
     "Label", "RichTextLabel", "Button", "TextureButton", "Panel", "PanelContainer",
     "VBoxContainer", "HBoxContainer", "GridContainer", "MarginContainer", "TextureRect",
     "AudioStreamPlayer", "AudioStreamPlayer2D", "AudioStreamPlayer3D",
@@ -75,29 +75,47 @@ CS_TEMP_PATTERNS = [
     ),
 ]
 
-LEXER_STRIP_PATTERN = re.compile(
-    r"/\*.*?\*/"
-    r"|//[^\n]*"
-    r'|@"(?:""|[^"])*"'
-    r'|"(?:\\.|[^"\\])*"',
+SOURCE_TOKENS = re.compile(
+    r"(?P<comment>/\*.*?\*/|//[^\n]*)"
+    r"|'(?:\\.|[^'\\\n])'"
+    r'|(?P<literal>""".*?"""|@"(?:""|[^"])*"|"(?:\\.|[^"\\\n])*")',
     flags=re.DOTALL,
 )
+ISOLATED_RESOURCE = re.compile(r'res://(?:\./)*(?:Test|Tests|Sandbox)(?=/|"|$)', re.IGNORECASE)
+LITERAL_PREFIX = re.compile(r"\.\.|godot_cpp/|" + ISOLATED_RESOURCE.pattern, re.IGNORECASE)
+NODE_CTOR_ALLOW = re.compile(r"//\s*GUARDRAIL_ALLOW_NODE_CTOR:\s*\S")
 
 SNAKE_CASE_NAME = re.compile(r"^[a-z0-9_\.\-]+$")
 USING_NS_PATTERN = re.compile(r"^\s*(?:global\s+)?using\s+(?:[A-Za-z0-9_]+\s*=\s*)?([A-Za-z0-9_\.]+)\s*;")
-REGISTRY_SRC_PATH = re.compile(r"`((?:Src|assets)/[A-Za-z0-9_\./\-]+)`")
+REGISTRY_SRC_PATH = re.compile(r"`(?:res://)?((?:Src|assets)/[^`|]+)`")
 
 
-def strip_comments_and_strings_preserve_lines(full_text: str) -> list[str]:
-    def _replace_token(match: re.Match[str]) -> str:
-        tok = match.group(0)
-        newlines = "\n" * tok.count("\n")
-        if tok.startswith('"') or tok.startswith('@"'):
-            return f'""{newlines}'
-        return newlines
+def source_lines(path: Path, rel_path: Path):
+    """Keep only literal prefixes needed by the rules, never code examples inside strings."""
+    text = path.read_text(encoding="utf-8-sig", errors="ignore")
+    comments = {}
+    line = 1
+    offset = 0
 
-    cleaned = LEXER_STRIP_PATTERN.sub(_replace_token, full_text)
-    return cleaned.splitlines()
+    def mask(match: re.Match[str]) -> str:
+        nonlocal line, offset
+        line += text.count("\n", offset, match.start())
+        offset = match.start()
+        token = match.group()
+        prefix = " "
+        if token.startswith("//"):
+            comments[line] = token
+        elif match.lastgroup == "literal":
+            keep = LITERAL_PREFIX.match(token.lstrip('@"'))
+            prefix = f'"{keep.group()}"' if keep else '""'
+        return prefix + "\n" * token.count("\n")
+
+    length = len(text.splitlines())
+    if length > 450:
+        print(f"WARNING [SIZE-01] `{rel_path}` has {length} lines (>450); consider splitting it.")
+    lines = SOURCE_TOKENS.sub(mask, text).splitlines()
+    for number, code in enumerate(lines, 1):
+        yield number, code, comments.get(number, "")
 
 
 def check_gitignore_and_test_tracking(repo_root: Path, errors: list[str]) -> None:
@@ -106,30 +124,38 @@ def check_gitignore_and_test_tracking(repo_root: Path, errors: list[str]) -> Non
         errors.append("[GIT-01] Missing `.gitignore` at repository root.")
         return
 
-    content = gitignore_path.read_text(encoding="utf-8", errors="ignore")
-    if "/Test/" not in content and "Test/" not in content:
-        errors.append("[GIT-02] `.gitignore` MUST ignore `/Test/` so standalone tests are never tracked.")
-    if ".godot/" not in content:
+    rules = {line.strip().lstrip("/") for line in gitignore_path.read_text(encoding="utf-8-sig").splitlines()}
+    for name in ("Test", "Sandbox"):
+        if f"{name}/" not in rules:
+            errors.append(f"[GIT-02] `.gitignore` MUST ignore `/{name}/` (local sandbox).")
+    if rules.intersection({"Tests", "Tests/", "Tests/*", "Tests/**"}):
+        errors.append("[GIT-06] `Tests/` must remain versionable; do not ignore it.")
+    if (repo_root / "Tests").is_dir() and not (repo_root / "Tests/.gdignore").is_file():
+        errors.append("[GIT-06] Missing permanent `Tests/.gdignore` for the tracked test suite.")
+    if ".godot/" not in rules:
         errors.append("[GIT-03] `.gitignore` MUST ignore `.godot/` cache folder.")
-    if "export_credentials.cfg" not in content:
+    if "export_credentials.cfg" not in rules:
         errors.append("[GIT-05] `.gitignore` MUST ignore `export_credentials.cfg` to protect signing secrets.")
 
-    if (repo_root / ".git").exists() and (repo_root / "Test").exists():
+    if (repo_root / ".git").exists():
         try:
             proc = subprocess.run(
-                ["git", "ls-files", "Test"],
+                ["git", "ls-files", "--", "Test/", "Sandbox/"],
                 cwd=repo_root,
                 capture_output=True,
                 text=True,
                 check=False,
             )
+            if proc.returncode:
+                errors.append(f"[GIT-04] Cannot verify sandbox tracking: {proc.stderr.strip()}")
+                return
             tracked = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
             if tracked:
                 errors.append(
-                    f"[GIT-04] `Test/` files are tracked by Git ({len(tracked)} found, e.g. `{tracked[0]}`). Run `git rm --cached -r Test`."
+                    f"[GIT-04] Local sandbox files are tracked by Git ({len(tracked)} found, e.g. `{tracked[0]}`). Move shared tests to `Tests/`."
                 )
         except FileNotFoundError:
-            pass
+            print("WARNING [GIT-04] Git unavailable; skipped sandbox tracking check.")
 
 
 def check_profile_and_modules(repo_root: Path, errors: list[str]) -> tuple[set[str], set[str]]:
@@ -149,7 +175,7 @@ def check_profile_and_modules(repo_root: Path, errors: list[str]) -> tuple[set[s
             flags=re.MULTILINE,
         )
         tfm_val = tfm_match.group(1).strip() if tfm_match else ""
-        if not tfm_val.startswith("net10."):
+        if tfm_val != "net10.0":
             errors.append(
                 f"[PROFILE-02] `project-profile.yaml` `dotnet_target` should target latest Godot-supported `.NET 10` (`net10.0`), found `{tfm_val}`."
             )
@@ -164,8 +190,10 @@ def check_profile_and_modules(repo_root: Path, errors: list[str]) -> tuple[set[s
                 cs_files = list(mod_dir.rglob("*.cs"))
                 if not cs_files:
                     continue
-                has_business_modules = True
                 top_ifaces = [f for f in mod_dir.glob("I*Module.cs") if f.is_file()]
+                if layer_name == "Presentation" and mod_dir.name == "Components" and not top_ifaces:
+                    continue
+                has_business_modules = True
                 if len(top_ifaces) == 0:
                     errors.append(
                         f"[ARCH-01] Module `{mod_dir.relative_to(repo_root)}` has C# code but is missing its unified `I<ModuleName>Module.cs` file."
@@ -239,29 +267,27 @@ def check_csharp_code(repo_root: Path, errors: list[str]) -> None:
         return
 
     for cs_file in sorted(cs_root.rglob("*.cs")):
-        raw_text = cs_file.read_text(encoding="utf-8", errors="ignore")
-        raw_lines = raw_text.splitlines()
-        clean_lines = strip_comments_and_strings_preserve_lines(raw_text)
         rel_path = cs_file.relative_to(repo_root)
         posix_rel = rel_path.as_posix()
         cur_layer, cur_module = resolve_owning_module(rel_path.parts)
 
-        for line_no, clean_line in enumerate(clean_lines, start=1):
-            raw_line = raw_lines[line_no - 1] if line_no <= len(raw_lines) else ""
-            if "GUARDRAIL_ALLOW_NODE_CTOR" in raw_line:
-                continue
-
-            ctor_match = NODE_CTOR_PATTERN.search(clean_line)
-            if ctor_match:
+        for line_no, clean_line, comment in source_lines(cs_file, rel_path):
+            ctors = list(NODE_CTOR_PATTERN.finditer(clean_line))
+            if len(ctors) == 1 and NODE_CTOR_ALLOW.match(comment):
+                ctors.clear()
+            for ctor_match in ctors:
                 node_type = ctor_match.group(1)
                 errors.append(
                     f"[PREFAB-01] `{rel_path}:{line_no}` instantiates `new {node_type}(...)` in code. Author a `.tscn` prefab instead!"
                 )
 
-            if FRAGILE_GETNODE_PATTERN.search(raw_line):
+            if FRAGILE_GETNODE_PATTERN.search(clean_line):
                 errors.append(
                     f"[PREFAB-02] `{rel_path}:{line_no}` uses fragile relative `GetNode(\"../...\")` path. Bind dependencies via `[Export]` instead!"
                 )
+
+            if ISOLATED_RESOURCE.search(clean_line):
+                errors.append(f"[LAYER-03] `{rel_path}:{line_no}` references a test or sandbox resource.")
 
             if re.search(r"\[\s*(?:System\.Runtime\.InteropServices\.)?DllImport\b", clean_line):
                 errors.append(
@@ -285,12 +311,12 @@ def check_csharp_code(repo_root: Path, errors: list[str]) -> None:
             using_match = USING_NS_PATTERN.match(clean_line)
             if using_match:
                 imported_ns = using_match.group(1)
-                if imported_ns == "System.Linq" and cur_layer in ("Presentation", "Logic") and "GUARDRAIL_ALLOW_LINQ" not in raw_line:
+                if imported_ns == "System.Linq" and cur_layer in ("Presentation", "Logic") and "GUARDRAIL_ALLOW_LINQ" not in comment:
                     errors.append(
                         f"[PERF-01] `{rel_path}:{line_no}` imports `System.Linq` inside `{cur_layer}` layer. Avoid LINQ allocations in gameplay code."
                     )
 
-                if ".Tests" in imported_ns or imported_ns.startswith("Test."):
+                if {"Test", "Tests", "Sandbox"}.intersection(imported_ns.split(".")):
                     errors.append(
                         f"[LAYER-03] `{rel_path}:{line_no}` in production `Src/` imports test namespace `{imported_ns}`."
                     )
@@ -342,17 +368,14 @@ def check_cpp_code(repo_root: Path, errors: list[str]) -> None:
         if "ThirdParty" not in p.parts and "build" not in p.parts and not any(part.startswith("cmake-build") for part in p.parts)
     )
     for cpp_file in cpp_files:
-        raw_text = cpp_file.read_text(encoding="utf-8", errors="ignore")
-        clean_lines = strip_comments_and_strings_preserve_lines(raw_text)
         rel_path = cpp_file.relative_to(repo_root)
 
-        for line_no, raw_line in enumerate(raw_text.splitlines(), start=1):
-            if "godot_cpp/" in raw_line:
+        for line_no, clean_line, _ in source_lines(cpp_file, rel_path):
+            if re.match(r'^\s*#\s*include\s*[<"]godot_cpp/', clean_line):
                 errors.append(
                     f'[CPP-02] `{rel_path}:{line_no}` includes `godot_cpp/`. Scheme 2 requires pure standard C++ via `extern "C"` P/Invoke.'
                 )
 
-        for line_no, clean_line in enumerate(clean_lines, start=1):
             for_match = re.search(
                 r"\bfor\s*\(\s*(?:const\s+)?(?:int|size_t|uint32_t|int32_t|uint64_t|int64_t|auto)\s*[&\*]?\s*([A-Za-z0-9_]+)\s*(?:=|:)",
                 clean_line,
@@ -365,10 +388,31 @@ def check_cpp_code(repo_root: Path, errors: list[str]) -> None:
                     )
 
 
-def check_assets_taxonomy_and_formats(repo_root: Path, errors: list[str]) -> None:
+BOOT_SCENE = "assets/scenes/boot/app_bootstrap.tscn"
+GODOT_TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|[;#][^\n]*')
+EXT_PATH = re.compile(r'^\s*\[ext_resource\b[^\]]*?\bpath\s*=\s*"res://([^"]*)"', re.MULTILINE)
+
+
+def check_resource(repo_root: Path, path: Path, errors: list[str]) -> None:
+    rel = path.relative_to(repo_root)
+    text = path.read_text(encoding="utf-8-sig", errors="ignore")
+    text = GODOT_TOKEN.sub(lambda m: m.group() if m.group().startswith('"') else "", text)
+    if path.suffix == ".tscn" and re.search(r'^\s*\[node\b[^\]]*?\btype\s*=\s*"CSG\w*3D"', text, re.MULTILINE):
+        errors.append(f"[ASSET-02] `{rel}` contains forbidden `CSG*3D` nodes. Export complex meshes as `.glb`!")
+    if ISOLATED_RESOURCE.search(text):
+        errors.append(f"[LAYER-03] `{rel}` references a Test/, Tests/ or Sandbox/ resource.")
+    for match in EXT_PATH.finditer(text):
+        target = match.group(1)
+        if (any(part in ("", ".", "..") for part in target.split("/"))
+                or "\\" in target or ":" in target or not (repo_root / target).is_file()
+                or not (repo_root / target).resolve().is_relative_to(repo_root.resolve())):
+            line = text.count("\n", 0, match.start(1)) + 1
+            errors.append(f"[ASSET-04] `{rel}:{line}` invalid or missing external resource `res://{target}`.")
+
+
+def check_assets_taxonomy_and_formats(repo_root: Path, errors: list[str]) -> set[str]:
+    required = set()
     assets_root = repo_root / "assets"
-    if not assets_root.exists():
-        return
 
     for path in sorted(assets_root.rglob("*")):
         if path.name in (".gdkeep", ".gitkeep", ".gdignore"):
@@ -378,27 +422,22 @@ def check_assets_taxonomy_and_formats(repo_root: Path, errors: list[str]) -> Non
                 f"[ASSET-01] `{path.relative_to(repo_root)}` violates lowercase `snake_case` asset naming (`{path.name}`)."
             )
 
-    for tscn_path in sorted(assets_root.rglob("*.tscn")):
-        tscn_text = tscn_path.read_text(encoding="utf-8", errors="ignore")
-        if re.search(r'type="CSG[A-Za-z0-9]*3D"', tscn_text):
-            errors.append(
-                f"[ASSET-02] `{tscn_path.relative_to(repo_root)}` contains forbidden `CSG*3D` nodes. Export complex 3D meshes from Blender as `.glb`!"
-            )
-        if "res://Test/" in tscn_text:
-            errors.append(
-                f"[LAYER-03] `{tscn_path.relative_to(repo_root)}` references untracked `res://Test/` resources."
-            )
-
-    svg_root = assets_root / "svg"
-    if svg_root.exists():
-        for svg_path in sorted(svg_root.rglob("*.svg")):
-            svg_text = svg_path.read_text(encoding="utf-8", errors="ignore")
-            rel_svg = svg_path.relative_to(repo_root)
+        if not path.is_file() or path.suffix in (".uid", ".import"):
+            continue
+        rel = path.relative_to(repo_root)
+        if path.suffix in (".tscn", ".glb", ".svg") or rel.parts[1] in ("configs", "textures"):
+            if rel.as_posix() != BOOT_SCENE:
+                required.add(rel.as_posix())
+        if path.suffix in (".tscn", ".tres"):
+            check_resource(repo_root, path, errors)
+        elif path.suffix == ".svg":
+            svg_text = re.sub(r"<!--.*?-->", "", path.read_text(encoding="utf-8", errors="ignore"), flags=re.DOTALL)
             if "viewBox=" not in svg_text or "xmlns=" not in svg_text:
-                errors.append(f"[ASSET-03] `{rel_svg}` MUST declare explicit `xmlns` and `viewBox` attributes for Godot ThorVG.")
+                errors.append(f"[ASSET-03] `{rel}` MUST declare explicit `xmlns` and `viewBox` attributes for Godot ThorVG.")
             for forbidden_tag in ("<text", "<script", "<style"):
                 if forbidden_tag in svg_text.lower():
-                    errors.append(f"[ASSET-03] `{rel_svg}` contains forbidden `{forbidden_tag}>` element (unsupported/unsafe in Godot ThorVG).")
+                    errors.append(f"[ASSET-03] `{rel}` contains forbidden `{forbidden_tag}>` element (unsupported/unsafe in Godot ThorVG).")
+    return required
 
 
 def check_registries_sync(
@@ -406,10 +445,11 @@ def check_registries_sync(
     discovered_module_ifaces: set[str],
     discovered_utils: set[str],
     errors: list[str],
+    required_assets: set[str] | None = None,
 ) -> None:
     refs_dir = repo_root / ".agents" / "skills" / "godot-framework-router" / "references"
-    if not refs_dir.exists():
-        return
+    if required_assets is None:
+        required_assets = check_assets_taxonomy_and_formats(repo_root, errors)
 
     registered_paths_by_file: dict[str, set[str]] = {}
 
@@ -428,10 +468,13 @@ def check_registries_sync(
                 if "..." in rel_target:
                     continue
                 registered_paths_by_file[reg_name].add(rel_target)
-                if not (repo_root / rel_target).exists():
+                if not (repo_root / rel_target).is_file():
                     errors.append(
                         f"[REG-01] `{reg_name}:{line_no}` registers `{rel_target}`, but that file does not exist on disk!"
                     )
+
+    for asset in sorted(required_assets - registered_paths_by_file["asset-manifest.md"]):
+        errors.append(f"[REG-02] Asset `{asset}` is missing from `references/asset-manifest.md`.")
 
     for util_path in sorted(discovered_utils):
         if util_path not in registered_paths_by_file.get("utility-registry.md", set()):
@@ -462,8 +505,8 @@ def main() -> int:
     discovered_module_ifaces, discovered_utils = check_profile_and_modules(repo_root, errors)
     check_csharp_code(repo_root, errors)
     check_cpp_code(repo_root, errors)
-    check_assets_taxonomy_and_formats(repo_root, errors)
-    check_registries_sync(repo_root, discovered_module_ifaces, discovered_utils, errors)
+    required_assets = check_assets_taxonomy_and_formats(repo_root, errors)
+    check_registries_sync(repo_root, discovered_module_ifaces, discovered_utils, errors, required_assets)
 
     if errors:
         print(f"GUARDRAIL CHECK FAILED ({len(errors)} violation(s)):")
@@ -471,7 +514,7 @@ def main() -> int:
             print(f"  - {err}")
         return 1
 
-    print("GUARDRAIL CHECK PASSED (v1.2): 0 violations found across Git, .NET 10 Profile, Src Layers, Modules, P/Invoke, Naming, Prefabs, Assets & Registries.")
+    print("GUARDRAIL CHECK PASSED (v2.0): 0 violations found across Git, .NET 10 Profile, Src Layers, Modules, P/Invoke, Naming, Prefabs, Assets & Registries.")
     return 0
 
 

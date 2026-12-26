@@ -10,14 +10,10 @@
     <Deterministic>true</Deterministic>
   </PropertyGroup>
 
-  <!-- Root Game Project Governance (applies even if Godot Editor generates <ProjectName>.csproj) -->
+  <!-- Apply to root projects in every configuration, not to the test project itself.
+       Runtime addons must remain in the build. Editor plugins use #if TOOLS. -->
   <PropertyGroup Condition="'$(MSBuildProjectDirectory)/' == '$(MSBuildThisFileDirectory)' or '$(MSBuildProjectDirectory)\' == '$(MSBuildThisFileDirectory)'">
-    <DefaultItemExcludes>$(DefaultItemExcludes);Src/Cpp/**;Test/CSharpTests/**;Test/CppTests/**;.agents/**</DefaultItemExcludes>
-  </PropertyGroup>
-
-  <!-- Strip all Test/ and Editor-only addons/ scripts from ExportRelease game builds -->
-  <PropertyGroup Condition="('$(MSBuildProjectDirectory)/' == '$(MSBuildThisFileDirectory)' or '$(MSBuildProjectDirectory)\' == '$(MSBuildThisFileDirectory)') and '$(Configuration)' == 'ExportRelease'">
-    <DefaultItemExcludes>$(DefaultItemExcludes);Test/**;addons/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Src/Cpp/**;Tests/**;Sandbox/**;Test/**;.agents/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <!-- Expose internal Logic/Data classes exclusively to the standalone Test runner -->

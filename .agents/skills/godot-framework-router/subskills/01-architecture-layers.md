@@ -14,8 +14,8 @@ Inner layers MUST NEVER reference outer layers (`Utils` knows nothing of domain 
 
 ---
 
-## 2. Mapping User-Declared Primary Architectures (`project-profile.yaml`)
-Read `architecture.primary_architecture` in `project-profile.yaml` and map all 6 supported presets cleanly onto the layers:
+## 2. Choose patterns per domain, not per game
+Preserve existing contracts. Consult `architecture.domains` before the default `primary_architecture`. Modular means ordinary C# features with local state and explicit dependencies. The following patterns **can coexist**, e.g. a StateChart player, MVP HUD and data-oriented simulation. They are examples, not dependency, pooling or native requirements. If unset on an existing project, document the observed arrangement before adding a new module. Do not migrate other domains.
 
 * **If `ECS` (e.g., Arch.ECS / Pure Data-Oriented Design)**:
   - `Data`: Pure `unmanaged` component `struct` definitions, SoA buffers, and archetype config specs.
@@ -89,7 +89,7 @@ Src/
 ---
 
 ## 4. Single Unified Module Interface Rule (Strict Decoupling)
-1. **One Gatekeeper Per Module**: Every module directory under `Src/CSharp/{Presentation,Logic,Data}/` and `Src/Cpp/` MUST contain **exactly one** unified public interface file (`templates/IModuleTemplate.cs.tpl` or `templates/module_api.h.tpl`):
+1. **One Gatekeeper Per Public Module**: Only promote a feature to a module for an independent owner/lifecycle, a replaceable implementation or a cross-module API. Keep a small behavior private to its parent. `Src/CSharp/Presentation/Components/` is reserved for local views without a top-level module API (not a backdoor for shared services). Other public module directories under `Src/CSharp/{Presentation,Logic,Data}/` and `Src/Cpp/` require one entry file (`templates/IModuleTemplate.cs.tpl` or `templates/module_api.h.tpl`):
    - C#: `I<ModuleName>Module.cs`
    - C++: `<module_name>_api.h`
 2. **Encapsulate Concrete Classes**: Mark concrete service implementations inside a C# module as `internal` and wire their creation inside `Src/CSharp/Bootstrap/` (or expose a static `Create(...)` factory on `I<ModuleName>Module`). Godot `partial class` scripts attached directly to `.tscn` nodes remain `public partial` for Godot's source generator, but other modules MUST NEVER reference concrete `Node` classes directly.

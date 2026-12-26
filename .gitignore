@@ -3,9 +3,9 @@
 .nomedia
 export_credentials.cfg
 
-# Isolated Test Sandbox (STRICT RULE: Never track Test directory in Git)
+# Local experiments only. Tests/ contains versioned regression suites.
+/Sandbox/
 /Test/
-Test/
 
 # .NET / C# Build Artifacts
 .mono/
@@ -19,6 +19,8 @@ obj/
 TestResults/
 
 # C++ CMake & Native Build Intermediates
+/Tests/CppTests/build/
+/Tests/CppTests/cmake-build-*/
 Src/Cpp/build/
 Src/Cpp/cmake-build-*/
 Src/Cpp/out/

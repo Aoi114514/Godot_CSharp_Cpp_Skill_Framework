@@ -30,7 +30,7 @@
 
   <rect x="52" y="250" width="178" height="84" rx="8" fill="#0C4A6E" stroke="#38BDF8" stroke-width="1.6"/>
   <text x="141" y="276" text-anchor="middle" fill="#F0F9FF" font-size="14" font-weight="700" class="mono">SKILL.md</text>
-  <text x="141" y="298" text-anchor="middle" fill="#7DD3FC" font-size="12" class="font">唯一初始加载 (~250 Tokens)</text>
+  <text x="141" y="298" text-anchor="middle" fill="#7DD3FC" font-size="12" class="font">只加载主路由</text>
   <text x="141" y="318" text-anchor="middle" fill="#BAE6FD" font-size="11" class="font">轻量主目录与派发路由表</text>
 
   <text x="141" y="372" text-anchor="middle" fill="#64748B" font-size="11.5" class="font">兼容 Claude / Codex / Cursor</text>
@@ -42,12 +42,12 @@
   <!-- Stage 1: Pre-Flight Gate -->
   <rect x="286" y="96" width="236" height="316" rx="12" fill="#1E293B" stroke="#818CF8" stroke-width="1.5"/>
   <rect x="302" y="114" width="204" height="28" rx="6" fill="#0F172A"/>
-  <text x="404" y="133" text-anchor="middle" fill="#A5B4FC" font-size="13" font-weight="700" class="font">Step 1 · 编码前强制门禁</text>
+  <text x="404" y="133" text-anchor="middle" fill="#A5B4FC" font-size="13" font-weight="700" class="font">Step 1 · 明确任务与依据</text>
 
   <rect x="302" y="158" width="204" height="72" rx="8" fill="#312E81" stroke="#818CF8" stroke-width="1.2"/>
   <text x="404" y="181" text-anchor="middle" fill="#EEF2FF" font-size="13" font-weight="700" class="mono">project-profile.yaml</text>
-  <text x="404" y="201" text-anchor="middle" fill="#C7D2FE" font-size="11.5" class="font">检查 primary_architecture</text>
-  <text x="404" y="219" text-anchor="middle" fill="#FCD34D" font-size="11" font-weight="600" class="font">若为 UNSET 立即暂停询问用户</text>
+  <text x="404" y="201" text-anchor="middle" fill="#C7D2FE" font-size="11.5" class="font">查当前设计、范围和约束</text>
+  <text x="404" y="219" text-anchor="middle" fill="#FCD34D" font-size="11" font-weight="600" class="font">只读不初始化，新建默认 Modular</text>
 
   <rect x="302" y="244" width="204" height="68" rx="8" fill="#1E1B4B" stroke="#6366F1" stroke-width="1.2"/>
   <text x="404" y="268" text-anchor="middle" fill="#E0E7FF" font-size="12.5" font-weight="700" class="mono">utility-registry.md</text>
@@ -87,7 +87,7 @@
     <rect x="578" y="344" width="224" height="27" rx="5" fill="#064E3B"/>
     <text x="588" y="362" fill="#A7F3D0">06-utils / 07-isolated-testing</text>
   </g>
-  <text x="690" y="394" text-anchor="middle" fill="#94A3B8" font-size="11.5" class="font">+ 15 个确定性 .tpl 脚手架模板</text>
+  <text x="690" y="394" text-anchor="middle" fill="#94A3B8" font-size="11.5" class="font">08–11 工作流 / 玩法 / 运行时 / 渲染</text>
 
   <!-- Arrow Stage 2 -> Stage 3 -->
   <line x1="818" y1="254" x2="854" y2="254" stroke="#34D399" stroke-width="2.2" marker-end="url(#arrowGreen)"/>
@@ -102,10 +102,10 @@
   <text x="961" y="203" text-anchor="middle" fill="#FDE68A" font-size="11" class="font">Module / Utility / Asset</text>
 
   <rect x="874" y="240" width="174" height="68" rx="8" fill="#451A03" stroke="#F59E0B" stroke-width="1.2"/>
-  <text x="961" y="264" text-anchor="middle" fill="#FEF3C7" font-size="12" font-weight="700" class="mono">toggle_test_gdignore</text>
-  <text x="961" y="285" text-anchor="middle" fill="#FDE68A" font-size="11" class="font">确保 Test/.gdignore 导出隔离</text>
+  <text x="961" y="264" text-anchor="middle" fill="#FEF3C7" font-size="12" font-weight="700" class="mono">run_tests.py</text>
+  <text x="961" y="285" text-anchor="middle" fill="#FDE68A" font-size="11" class="font">正式测试计数与场景冒烟</text>
 
   <rect x="874" y="322" width="174" height="72" rx="8" fill="#065F46" stroke="#34D399" stroke-width="1.5"/>
   <text x="961" y="348" text-anchor="middle" fill="#ECFDF5" font-size="12.5" font-weight="700" class="mono">verify_guardrails.py</text>
-  <text x="961" y="368" text-anchor="middle" fill="#A7F3D0" font-size="11" class="font">11 项静态规则 0 违规放行</text>
+  <text x="961" y="368" text-anchor="middle" fill="#A7F3D0" font-size="11" class="font">静态检查不能替代试玩</text>
 </svg>

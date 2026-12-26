@@ -8,9 +8,7 @@ Before writing ANY helper method, data structure, object pool, ring buffer, math
 ---
 
 ## 2. Proactive Extraction Criteria
-Extract a capability into `Src/CSharp/Utils/<Category>/` (or `Src/Cpp/Utils/<Category>/`) **immediately upon first implementation** whenever:
-1. It is needed (or foreseeably reusable) across **2 or more modules**.
-2. It encapsulates infrastructure mechanics (memory pooling, serialization helpers, deterministic math/geometry, native interop, Godot caching/validation, profiling).
+Keep a single-use domain helper local. Extract to `Src/CSharp/Utils/<Category>/` or `Src/Cpp/Utils/<Category>/` when concrete consumers share the same semantics, or a central invariant (e.g. native ownership) requires one implementation. Do not build speculative abstractions.
 
 ---
 

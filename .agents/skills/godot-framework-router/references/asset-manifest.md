@@ -2,6 +2,8 @@
 
 > **AI Agent Rule**: Log every external asset pack (itch.io / Kenney / PolyHaven), AI-generated post-processed texture set, LLM-authored `.svg`, Blender `.glb` export, data table resource, and core `.tscn` prefab group here (`subskills/04-godot-prefab-scene.md` & `subskills/05-asset-blender-svg.md`). `verify_guardrails.py` checks that all active (non-example) paths exist on disk.
 
+List each real file in backticks, relative to the repository root, without the Example marker. Reverse lookup covers `.tscn`, `.glb`, `.svg`, configuration and texture files under `assets/` except the generated `assets/scenes/boot/app_bootstrap.tscn` and metadata. The boot scene is still checked for broken external references.
+
 ## 1. External / AI / SVG / Blender / Config Asset Ledger
 
 | Asset Path (`res://assets/...`) | Source Channel | Author / Origin URL | License | Post-Processing / Import Notes |

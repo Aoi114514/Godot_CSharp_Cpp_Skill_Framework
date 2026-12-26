@@ -72,12 +72,12 @@
   </g>
 
   <rect x="722" y="338" width="342" height="162" rx="12" fill="#1E293B" stroke="#F59E0B" stroke-width="1.4"/>
-  <text x="742" y="366" fill="#FBBF24" font-size="15" font-weight="700" class="font">隔离测试沙盒 Test/（永不入 Git）</text>
-  <text x="742" y="388" fill="#CBD5E1" font-size="11.5" class="font">三重防护：.gitignore + MSBuild 剔除 + .gdignore</text>
+  <text x="742" y="366" fill="#FBBF24" font-size="15" font-weight="700" class="font">正式测试 Tests/（纳入 Git）</text>
+  <text x="742" y="388" fill="#CBD5E1" font-size="11.5" class="font">MSBuild 剔除 + .gdignore；Sandbox/ 仅本地</text>
   <g font-size="12" fill="#FDE68A" class="mono">
     <text x="742" y="416">├─ CSharpTests/   (.NET 10 xUnit 无头测试)</text>
     <text x="742" y="440">├─ CppTests/      (C++20 ASan/UBSan 检测)</text>
-    <text x="742" y="464">└─ SandboxScenes/ (编辑器压测场景沙盒)</text>
+    <text x="742" y="464">└─ Framework/ + Evals/ (工具与行为回归)</text>
   </g>
   <text x="742" y="486" fill="#94A3B8" font-size="11" class="font">通过 InternalsVisibleTo 直测 internal 逻辑类</text>
 </svg>
