@@ -63,6 +63,15 @@ python3 "$s/check_systems.py"
 
 按声明次序执行，`external` 为预先就绪的输入，`previous` 必须解释初值。队列 `overflow` 可用 `reject`、`coalesce`、`drop_low_priority` 或 `backpressure`，按业务选择并提供监测指标。检查器能发现重复写入者、发布前读取、错误阶段、无效容量等声明问题，不会分析实际 C# 执行流。小改动无须建表。
 
+### 多子智能体并行协作：四条防造轮子硬约束
+
+拆分子任务并行派发给多个子智能体时，按 [工作流规范](.agents/skills/godot-framework-router/subskills/08-workflows.md#多子智能体协作四条硬约束) 执行四条硬约束：
+
+1. **契约先行，基元收归单点**：派发前先由主控（`lead`）落盘并编译通过公共基元（`Foundation/` 或 `Utils/`）与跨模块公共契约签名；严禁子智能体自建通用 ID、集合/对象池、随机数、JSON/序列化工具类或事件总线。
+2. **物理写域互斥（Disjoint `write_scopes`）**：为每个子智能体分配互不重叠的目录/文件写集（交集严格为空），禁止跨目录顺手改写他人模块。
+3. **单一集成门禁**：`GameBootstrap.cs`、工程与构建文件、`systems.json`、设计索引及三张注册表统一由 `lead` 单点维护集成。
+4. **单阶段闭环验收**：每阶段合并后由 `lead` 统一跑通消费者联调、`verify_guardrails.py`、正式测试与场景冒烟，不拿子智能体局部通过记录替代集成验收，闭环后再推进下一阶段。
+
 ## 4. 验证分层
 
 | 要回答的问题 | 命令（沿用上文 `$s`） | 不能据此声称 |
